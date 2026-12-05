@@ -1,5 +1,4 @@
 // Prisma schema: the single source of truth for our database tables.
-// Real models (User, Organization, Ticket...) are added from Phase 2 onward.
 
 generator client {
   provider = "prisma-client-js"
@@ -8,4 +7,22 @@ generator client {
 datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
+}
+
+enum Role {
+  CUSTOMER
+  AGENT
+  ADMIN
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(CUSTOMER)
+  isActive     Boolean  @default(true)
+  tokenVersion Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 }

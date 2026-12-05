@@ -1,15 +1,18 @@
 import { NavLink } from "react-router";
 import { LayoutDashboard, Ticket, Users, BarChart3, Settings, Sparkles, X } from "lucide-react";
+import { getRoleHomePath, useAuth } from "../../context/AuthContext.jsx";
 
 // `ready: false` items are features from later phases. They show as "Soon"
 // instead of linking to pages that don't exist yet.
-const navigationItems = [
-  { label: "Dashboard", to: "/", icon: LayoutDashboard, ready: true },
-  { label: "Tickets", to: "/tickets", icon: Ticket, ready: false },
-  { label: "Agents", to: "/agents", icon: Users, ready: false },
-  { label: "Analytics", to: "/analytics", icon: BarChart3, ready: false },
-  { label: "Settings", to: "/settings", icon: Settings, ready: false },
-];
+function getNavigationItems(dashboardPath) {
+  return [
+    { label: "Dashboard", to: dashboardPath, icon: LayoutDashboard, ready: true },
+    { label: "Tickets", to: "/tickets", icon: Ticket, ready: false },
+    { label: "Agents", to: "/agents", icon: Users, ready: false },
+    { label: "Analytics", to: "/analytics", icon: BarChart3, ready: false },
+    { label: "Settings", to: "/settings", icon: Settings, ready: false },
+  ];
+}
 
 function NavItem({ item, onNavigate }) {
   const Icon = item.icon;
@@ -47,6 +50,9 @@ function NavItem({ item, onNavigate }) {
 }
 
 function Sidebar({ isOpen, onClose }) {
+  const { user } = useAuth();
+  const navigationItems = getNavigationItems(getRoleHomePath(user?.role));
+
   return (
     <aside
       className={`glass fixed inset-y-0 left-0 z-40 flex w-64 flex-col rounded-none border-y-0 border-l-0 transition-transform duration-200 lg:translate-x-0 ${
@@ -76,7 +82,7 @@ function Sidebar({ isOpen, onClose }) {
         ))}
       </nav>
 
-      <p className="px-5 py-4 text-xs text-ink-400">ResolveX v1.0 · Phase 1</p>
+      <p className="px-5 py-4 text-xs text-ink-400">ResolveX v1.0 · Phase 2</p>
     </aside>
   );
 }

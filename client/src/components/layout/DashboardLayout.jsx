@@ -5,6 +5,9 @@ import Navbar from "./Navbar.jsx";
 
 const pageTitles = {
   "/": "Dashboard",
+  "/customer": "Customer Dashboard",
+  "/agent": "Agent Workspace",
+  "/admin": "Admin Console",
 };
 
 // Shared shell for all logged-in pages: sidebar + top navbar + page content.

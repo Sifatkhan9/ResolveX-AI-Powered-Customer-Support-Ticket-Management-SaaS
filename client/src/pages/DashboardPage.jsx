@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Server, Database, Clock, Ticket, Palette, Mail } from "lucide-react";
+import { useAuth } from "../context/AuthContext.jsx";
 import api, { getErrorMessage } from "../services/api.js";
 import Card from "../components/ui/Card.jsx";
 import StatCard from "../components/ui/StatCard.jsx";
@@ -23,6 +24,7 @@ function formatUptime(totalSeconds) {
 }
 
 function DashboardPage() {
+  const { user } = useAuth();
   const [health, setHealth] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
@@ -55,9 +57,11 @@ function DashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h2 className="text-2xl font-semibold tracking-tight">Welcome to ResolveX</h2>
+          <h2 className="text-2xl font-semibold tracking-tight">
+            Welcome back, {user?.name || "there"}
+          </h2>
           <p className="mt-1 text-sm text-ink-500">
-            Your support workspace. Here is the current state of the platform.
+            Signed in as <span className="font-medium text-ink-700">{user?.role}</span> ({user?.email}).
           </p>
         </div>
         <Button variant="secondary" icon={Palette} onClick={() => setIsPreviewOpen(true)}>

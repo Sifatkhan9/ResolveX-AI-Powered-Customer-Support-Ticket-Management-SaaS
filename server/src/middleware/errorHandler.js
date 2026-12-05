@@ -15,6 +15,7 @@ export function errorHandler(error, req, res, next) {
 
   res.status(statusCode).json({
     message: statusCode === 500 ? "Something went wrong on the server" : error.message,
+    ...(error.details && { errors: error.details }),
     // Only expose the stack trace while developing.
     ...(env.nodeEnv === "development" && { stack: error.stack }),
   });

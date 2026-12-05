@@ -1,14 +1,39 @@
-import { Routes, Route } from "react-router";
+import { Navigate, Routes, Route } from "react-router";
+import { getRoleHomePath, useAuth } from "./context/AuthContext.jsx";
+import { GuestRoute, ProtectedRoute } from "./components/auth/ProtectedRoute.jsx";
 import DashboardLayout from "./components/layout/DashboardLayout.jsx";
 import DashboardPage from "./pages/DashboardPage.jsx";
+import LoginPage from "./pages/LoginPage.jsx";
+import RegisterPage from "./pages/RegisterPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
+
+function RoleHomeRedirect() {
+  const { user } = useAuth();
+  return <Navigate to={getRoleHomePath(user.role)} replace />;
+}
 
 function App() {
   return (
     <Routes>
-      {/* Pages inside this route share the sidebar + navbar layout */}
-      <Route element={<DashboardLayout />}>
-        <Route path="/" element={<DashboardPage />} />
+      <Route element={<GuestRoute />}>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+      </Route>
+
+      <Route element={<ProtectedRoute />}>
+        <Route path="/" element={<RoleHomeRedirect />} />
+
+        <Route element={<DashboardLayout />}>
+          <Route element={<ProtectedRoute allowedRoles={["CUSTOMER"]} />}>
+            <Route path="/customer" element={<DashboardPage />} />
+          </Route>
+          <Route element={<ProtectedRoute allowedRoles={["AGENT"]} />}>
+            <Route path="/agent" element={<DashboardPage />} />
+          </Route>
+          <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
+            <Route path="/admin" element={<DashboardPage />} />
+          </Route>
+        </Route>
       </Route>
 
       <Route path="*" element={<NotFoundPage />} />
