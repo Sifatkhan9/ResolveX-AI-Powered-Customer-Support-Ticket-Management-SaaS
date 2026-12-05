@@ -1,0 +1,11 @@
+// Prisma schema: the single source of truth for our database tables.
+// Real models (User, Organization, Ticket...) are added from Phase 2 onward.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
