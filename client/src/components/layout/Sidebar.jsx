@@ -139,7 +139,7 @@ function Sidebar({ isOpen, onClose }) {
         ))}
       </nav>
 
-      <p className="px-5 py-4 text-xs text-ink-400">ResolveX v1.0 · Phase 5</p>
+      <p className="px-5 py-4 text-xs text-ink-400">ResolveX v1.0 · Phase 6</p>
     </aside>
   );
 }

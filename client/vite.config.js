@@ -10,6 +10,10 @@ export default defineConfig({
     // The browser only talks to :5173, so we avoid CORS problems locally.
     proxy: {
       "/api": "http://localhost:5000",
+      "/socket.io": {
+        target: "http://localhost:5000",
+        ws: true,
+      },
     },
   },
 });

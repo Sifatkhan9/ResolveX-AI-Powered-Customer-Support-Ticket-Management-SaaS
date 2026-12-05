@@ -2,10 +2,11 @@ import http from "node:http";
 import app from "./app.js";
 import env from "./config/env.js";
 import prisma from "./lib/prisma.js";
+import { initSocket } from "./lib/socket.js";
 
-// We create the HTTP server ourselves (instead of app.listen)
-// so Socket.IO can attach to the same server in Phase 6.
+// We create the HTTP server ourselves so Socket.IO shares the same port.
 const server = http.createServer(app);
+initSocket(server);
 
 server.listen(env.port, () => {
   console.log(`ResolveX API running on http://localhost:${env.port} (${env.nodeEnv})`);

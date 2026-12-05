@@ -62,9 +62,11 @@ model User {
   updatedAt        DateTime         @updatedAt
   memberships      Membership[]
   invitations      Invitation[]     @relation("InvitedBy")
-  customerTickets  Ticket[]         @relation("CustomerTickets")
-  assignedTickets  Ticket[]         @relation("AssignedTickets")
-  ticketActivities TicketActivity[]
+  customerTickets   Ticket[]           @relation("CustomerTickets")
+  assignedTickets   Ticket[]           @relation("AssignedTickets")
+  ticketActivities  TicketActivity[]
+  ticketMessages    TicketMessage[]
+  ticketAttachments TicketAttachment[]
 }
 
 model Organization {
@@ -151,11 +153,13 @@ model Ticket {
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
-  organization  Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  customer      User             @relation("CustomerTickets", fields: [customerId], references: [id], onDelete: Cascade)
-  assignedAgent User?            @relation("AssignedTickets", fields: [assignedAgentId], references: [id], onDelete: SetNull)
-  category      TicketCategory?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  organization  Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer      User               @relation("CustomerTickets", fields: [customerId], references: [id], onDelete: Cascade)
+  assignedAgent User?              @relation("AssignedTickets", fields: [assignedAgentId], references: [id], onDelete: SetNull)
+  category      TicketCategory?    @relation(fields: [categoryId], references: [id], onDelete: SetNull)
   activities    TicketActivity[]
+  messages      TicketMessage[]
+  attachments   TicketAttachment[]
 
   @@unique([organizationId, ticketNumber])
   @@index([organizationId, status])
@@ -178,5 +182,44 @@ model TicketActivity {
   actor  User   @relation(fields: [actorId], references: [id], onDelete: Cascade)
 
   @@index([ticketId, createdAt])
+  @@index([organizationId])
+}
+
+model TicketMessage {
+  id             String   @id @default(cuid())
+  ticketId       String
+  organizationId String
+  senderId       String
+  body           String
+  isInternal     Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  ticket      Ticket             @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  sender      User               @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  attachments TicketAttachment[]
+
+  @@index([ticketId, createdAt])
+  @@index([organizationId, ticketId])
+}
+
+model TicketAttachment {
+  id             String   @id @default(cuid())
+  ticketId       String
+  messageId      String?
+  organizationId String
+  uploadedById   String
+  originalName   String
+  storedName     String
+  mimeType       String
+  sizeBytes      Int
+  createdAt      DateTime @default(now())
+
+  ticket     Ticket         @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  message    TicketMessage? @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  uploadedBy User           @relation(fields: [uploadedById], references: [id], onDelete: Cascade)
+
+  @@index([ticketId])
+  @@index([messageId])
   @@index([organizationId])
 }

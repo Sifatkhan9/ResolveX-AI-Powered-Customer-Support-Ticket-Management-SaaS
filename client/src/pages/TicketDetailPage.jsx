@@ -15,6 +15,7 @@ import Card from "../components/ui/Card.jsx";
 import Badge from "../components/ui/Badge.jsx";
 import Button from "../components/ui/Button.jsx";
 import Spinner from "../components/ui/Spinner.jsx";
+import TicketConversation from "../components/tickets/TicketConversation.jsx";
 
 function TicketDetailPage() {
   const { id } = useParams();
@@ -151,6 +152,8 @@ function TicketDetailPage() {
               {ticket.description}
             </p>
           </Card>
+
+          <TicketConversation ticketId={ticket.id} organizationId={ticket.organization.id} />
 
           <Card title="Activity history" description="Audit log of ticket lifecycle events">
             {activities.length === 0 ? (

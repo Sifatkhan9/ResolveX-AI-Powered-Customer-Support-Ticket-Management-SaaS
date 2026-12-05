@@ -15,7 +15,7 @@ function formatTicketNumber(counter) {
   return `TKT-${String(counter).padStart(4, "0")}`;
 }
 
-function assertTicketAccess(ticket, user, membership) {
+export function assertTicketAccess(ticket, user, membership) {
   if (!ticket) {
     throw new HttpError(404, "Ticket not found");
   }
