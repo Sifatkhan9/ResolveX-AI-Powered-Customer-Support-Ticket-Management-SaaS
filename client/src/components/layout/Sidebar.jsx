@@ -1,16 +1,28 @@
-import { NavLink } from "react-router";
-import { LayoutDashboard, Ticket, Users, BarChart3, Settings, Sparkles, X } from "lucide-react";
+import { NavLink, useNavigate } from "react-router";
+import {
+  LayoutDashboard,
+  Ticket,
+  Users,
+  UserCheck,
+  BarChart3,
+  Settings,
+  Sparkles,
+  Plus,
+  X,
+} from "lucide-react";
 import { getRoleHomePath, useAuth } from "../../context/AuthContext.jsx";
 
-// `ready: false` items are features from later phases. They show as "Soon"
-// instead of linking to pages that don't exist yet.
-function getNavigationItems(dashboardPath) {
+function getNavigationItems(dashboardPath, role) {
+  const isAdmin = role === "ADMIN";
+  const isStaff = role === "ADMIN" || role === "AGENT";
+
   return [
     { label: "Dashboard", to: dashboardPath, icon: LayoutDashboard, ready: true },
     { label: "Tickets", to: "/tickets", icon: Ticket, ready: false },
-    { label: "Agents", to: "/agents", icon: Users, ready: false },
+    ...(isAdmin ? [{ label: "Agents", to: "/agents", icon: UserCheck, ready: true }] : []),
+    ...(isStaff ? [{ label: "Members", to: "/members", icon: Users, ready: true }] : []),
     { label: "Analytics", to: "/analytics", icon: BarChart3, ready: false },
-    { label: "Settings", to: "/settings", icon: Settings, ready: false },
+    ...(isAdmin ? [{ label: "Settings", to: "/settings", icon: Settings, ready: true }] : []),
   ];
 }
 
@@ -50,8 +62,17 @@ function NavItem({ item, onNavigate }) {
 }
 
 function Sidebar({ isOpen, onClose }) {
-  const { user } = useAuth();
-  const navigationItems = getNavigationItems(getRoleHomePath(user?.role));
+  const { effectiveRole, organizations, currentOrg, switchOrganization } = useAuth();
+  const navigate = useNavigate();
+  const navigationItems = getNavigationItems(getRoleHomePath(effectiveRole), effectiveRole);
+
+  async function handleOrgSwitch(event) {
+    const orgId = event.target.value;
+    if (!orgId) return;
+    const data = await switchOrganization(orgId);
+    onClose();
+    navigate(getRoleHomePath(data.membership.role), { replace: true });
+  }
 
   return (
     <aside
@@ -76,13 +97,47 @@ function Sidebar({ isOpen, onClose }) {
         </button>
       </div>
 
+      {/* Workspace Switcher */}
+      <div className="border-y border-slate-200/60 px-3 py-3">
+        {organizations.length > 0 ? (
+          <div className="space-y-1.5">
+            <label htmlFor="org-switcher" className="block px-1 text-[11px] font-semibold tracking-wide text-ink-400 uppercase">
+              Workspace
+            </label>
+            <select
+              id="org-switcher"
+              value={currentOrg?.id || ""}
+              onChange={handleOrgSwitch}
+              className="h-9 w-full rounded-lg border border-slate-200/80 bg-white/80 px-2.5 text-xs font-medium text-ink-900 outline-none focus:border-brand-500"
+            >
+              {organizations.map((org) => (
+                <option key={org.id} value={org.id}>
+                  {org.name} ({org.role})
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <p className="px-1 text-xs text-ink-500">No workspace yet</p>
+        )}
+
+        <NavLink
+          to="/onboarding"
+          onClick={onClose}
+          className="mt-2 flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-xs font-medium text-brand-600 transition-colors hover:bg-white/60"
+        >
+          <Plus className="size-3.5" aria-hidden="true" />
+          New / join workspace
+        </NavLink>
+      </div>
+
       <nav aria-label="Main" className="flex-1 space-y-1 px-3 py-4">
         {navigationItems.map((item) => (
           <NavItem key={item.label} item={item} onNavigate={onClose} />
         ))}
       </nav>
 
-      <p className="px-5 py-4 text-xs text-ink-400">ResolveX v1.0 · Phase 2</p>
+      <p className="px-5 py-4 text-xs text-ink-400">ResolveX v1.0 · Phase 3</p>
     </aside>
   );
 }

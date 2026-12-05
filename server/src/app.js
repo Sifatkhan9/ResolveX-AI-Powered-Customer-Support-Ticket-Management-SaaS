@@ -5,6 +5,7 @@ import env from "./config/env.js";
 import healthRoutes from "./routes/health.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/user.routes.js";
+import organizationRoutes from "./routes/organization.routes.js";
 import { requireCsrfHeader } from "./middleware/csrf.js";
 import { notFound, errorHandler } from "./middleware/errorHandler.js";
 
@@ -19,6 +20,7 @@ app.use("/api", requireCsrfHeader);
 app.use("/api/health", healthRoutes);
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/organizations", organizationRoutes);
 
 // These two must be registered last.
 app.use(notFound);

@@ -44,8 +44,8 @@ function RegisterPage() {
     setIsSubmitting(true);
 
     try {
-      const user = await register({ name: name.trim(), email: email.trim(), password });
-      navigate(getRoleHomePath(user.role), { replace: true });
+      const { role } = await register({ name: name.trim(), email: email.trim(), password });
+      navigate(getRoleHomePath(role), { replace: true });
     } catch (error) {
       setFieldErrors(getFieldErrors(error));
       setFormError(getErrorMessage(error));

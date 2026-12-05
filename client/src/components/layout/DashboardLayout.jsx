@@ -8,6 +8,11 @@ const pageTitles = {
   "/customer": "Customer Dashboard",
   "/agent": "Agent Workspace",
   "/admin": "Admin Console",
+  "/onboarding": "Workspace Onboarding",
+  "/members": "Organization Members",
+  "/agents": "Agent Management",
+  "/settings": "Organization Settings",
+  "/invitations/accept": "Accept Invitation",
 };
 
 // Shared shell for all logged-in pages: sidebar + top navbar + page content.

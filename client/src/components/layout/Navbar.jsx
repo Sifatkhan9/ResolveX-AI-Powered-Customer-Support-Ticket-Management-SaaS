@@ -20,7 +20,7 @@ function getInitials(name = "") {
 }
 
 function Navbar({ title, onMenuClick }) {
-  const { user, logout } = useAuth();
+  const { user, effectiveRole, currentOrg, logout } = useAuth();
   const navigate = useNavigate();
 
   async function handleLogout() {
@@ -39,7 +39,14 @@ function Navbar({ title, onMenuClick }) {
         <Menu className="size-5" aria-hidden="true" />
       </button>
 
-      <h1 className="text-base font-semibold text-ink-900">{title}</h1>
+      <div className="flex items-center gap-2.5">
+        <h1 className="text-base font-semibold text-ink-900">{title}</h1>
+        {currentOrg && (
+          <span className="hidden rounded-full border border-slate-200/80 bg-white/70 px-2.5 py-0.5 text-xs font-medium text-ink-600 sm:inline-block">
+            {currentOrg.name}
+          </span>
+        )}
+      </div>
 
       <div className="ml-auto flex items-center gap-2 sm:gap-3">
         {/* Search and notifications are wired up in later phases */}
@@ -74,7 +81,7 @@ function Navbar({ title, onMenuClick }) {
             </span>
             <div className="hidden text-left sm:block">
               <p className="text-xs font-semibold leading-tight text-ink-900">{user.name}</p>
-              <Badge tone={roleTone[user.role] || "neutral"}>{user.role}</Badge>
+              <Badge tone={roleTone[effectiveRole] || "neutral"}>{effectiveRole}</Badge>
             </div>
             <Button variant="ghost" size="sm" icon={LogOut} onClick={handleLogout}>
               <span className="hidden sm:inline">Logout</span>

@@ -3,13 +3,18 @@ import { getRoleHomePath, useAuth } from "./context/AuthContext.jsx";
 import { GuestRoute, ProtectedRoute } from "./components/auth/ProtectedRoute.jsx";
 import DashboardLayout from "./components/layout/DashboardLayout.jsx";
 import DashboardPage from "./pages/DashboardPage.jsx";
+import OnboardingPage from "./pages/OnboardingPage.jsx";
+import OrgSettingsPage from "./pages/OrgSettingsPage.jsx";
+import MembersPage from "./pages/MembersPage.jsx";
+import AgentsPage from "./pages/AgentsPage.jsx";
+import AcceptInvitationPage from "./pages/AcceptInvitationPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
 import NotFoundPage from "./pages/NotFoundPage.jsx";
 
 function RoleHomeRedirect() {
-  const { user } = useAuth();
-  return <Navigate to={getRoleHomePath(user.role)} replace />;
+  const { effectiveRole } = useAuth();
+  return <Navigate to={getRoleHomePath(effectiveRole)} replace />;
 }
 
 function App() {
@@ -24,6 +29,9 @@ function App() {
         <Route path="/" element={<RoleHomeRedirect />} />
 
         <Route element={<DashboardLayout />}>
+          <Route path="/onboarding" element={<OnboardingPage />} />
+          <Route path="/invitations/accept" element={<AcceptInvitationPage />} />
+
           <Route element={<ProtectedRoute allowedRoles={["CUSTOMER"]} />}>
             <Route path="/customer" element={<DashboardPage />} />
           </Route>
@@ -32,6 +40,11 @@ function App() {
           </Route>
           <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
             <Route path="/admin" element={<DashboardPage />} />
+            <Route path="/agents" element={<AgentsPage />} />
+            <Route path="/settings" element={<OrgSettingsPage />} />
+          </Route>
+          <Route element={<ProtectedRoute allowedRoles={["ADMIN", "AGENT"]} />}>
+            <Route path="/members" element={<MembersPage />} />
           </Route>
         </Route>
       </Route>

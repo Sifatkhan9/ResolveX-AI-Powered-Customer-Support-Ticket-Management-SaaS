@@ -38,8 +38,8 @@ function LoginPage() {
     setIsSubmitting(true);
 
     try {
-      const user = await login({ email: email.trim(), password });
-      navigate(getRoleHomePath(user.role), { replace: true });
+      const { role } = await login({ email: email.trim(), password });
+      navigate(getRoleHomePath(role), { replace: true });
     } catch (error) {
       setFieldErrors(getFieldErrors(error));
       setFormError(getErrorMessage(error));

@@ -11,7 +11,7 @@ function FullScreenLoader() {
 }
 
 export function ProtectedRoute({ allowedRoles }) {
-  const { user, isLoading } = useAuth();
+  const { user, effectiveRole, isLoading } = useAuth();
   const location = useLocation();
 
   if (isLoading) return <FullScreenLoader />;
@@ -20,20 +20,20 @@ export function ProtectedRoute({ allowedRoles }) {
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
-    return <Navigate to={getRoleHomePath(user.role)} replace />;
+  if (allowedRoles && !allowedRoles.includes(effectiveRole)) {
+    return <Navigate to={getRoleHomePath(effectiveRole)} replace />;
   }
 
   return <Outlet />;
 }
 
 export function GuestRoute() {
-  const { user, isLoading } = useAuth();
+  const { user, effectiveRole, isLoading } = useAuth();
 
   if (isLoading) return <FullScreenLoader />;
 
   if (user) {
-    return <Navigate to={getRoleHomePath(user.role)} replace />;
+    return <Navigate to={getRoleHomePath(effectiveRole)} replace />;
   }
 
   return <Outlet />;

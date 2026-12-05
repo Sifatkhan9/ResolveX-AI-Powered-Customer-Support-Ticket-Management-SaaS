@@ -1,6 +1,7 @@
 import env from "../config/env.js";
 import { createAccessToken, verifyAccessToken } from "../lib/jwt.js";
 import { AUTH_COOKIE_NAME } from "../middleware/auth.js";
+import { ORG_COOKIE_NAME } from "../middleware/orgAuth.js";
 import { validateRegisterInput, validateLoginInput } from "../utils/validators.js";
 import { registerCustomer, loginUser, invalidateUserTokens } from "../services/auth.service.js";
 
@@ -54,6 +55,7 @@ export async function logout(req, res) {
   }
 
   res.clearCookie(AUTH_COOKIE_NAME, cookieOptions);
+  res.clearCookie(ORG_COOKIE_NAME, cookieOptions);
   res.json({ message: "Logged out successfully" });
 }
 
