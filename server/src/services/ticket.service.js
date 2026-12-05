@@ -3,6 +3,11 @@ import HttpError from "../utils/httpError.js";
 import { ALLOWED_STATUS_TRANSITIONS } from "../utils/ticketValidators.js";
 import { isAiConfigured } from "./ai/provider.service.js";
 import { analyzeTicket } from "./ai/ticketAi.service.js";
+import {
+  notifyCustomer,
+  notifyAssignedAgent,
+  notifyOrganizationAdmins,
+} from "./notification.service.js";
 
 const safeUserSelect = { id: true, name: true, email: true };
 
@@ -83,6 +88,32 @@ export async function createTicket(organizationId, user, input) {
 
     return created;
   });
+
+  // Notify customer & organization admins safely without blocking or failing ticket creation.
+  await Promise.allSettled([
+    notifyCustomer({
+      userId: user.id,
+      organizationId,
+      type: "TICKET_CREATED",
+      title: `Ticket ${ticket.ticketNumber} created`,
+      message: `Your support request "${ticket.subject}" has been received.`,
+      relatedTicketId: ticket.id,
+      dedupeKey: `ticket-created:${ticket.id}`,
+      emailSubject: `Support ticket ${ticket.ticketNumber} received`,
+      emailLines: [
+        `Your ticket ${ticket.ticketNumber} ("${ticket.subject}") has been created.`,
+        "Our support team will review your request shortly.",
+      ],
+    }),
+    notifyOrganizationAdmins(organizationId, {
+      excludeUserId: user.id,
+      type: "TICKET_CREATED",
+      title: `New ticket ${ticket.ticketNumber}`,
+      message: `${user.name} submitted "${ticket.subject}".`,
+      relatedTicketId: ticket.id,
+      dedupeKey: `admin-ticket-created:${ticket.id}`,
+    }),
+  ]);
 
   // Trigger non-blocking AI triage only when an AI provider key is configured.
   if (isAiConfigured()) {
@@ -256,8 +287,8 @@ export async function updateTicketStatus(organizationId, ticketId, user, members
   const resolvedAt =
     nextStatus === "RESOLVED" ? new Date() : nextStatus === "IN_PROGRESS" ? null : ticket.resolvedAt;
 
-  return prisma.$transaction(async (tx) => {
-    const updated = await tx.ticket.update({
+  const updated = await prisma.$transaction(async (tx) => {
+    const result = await tx.ticket.update({
       where: { id: ticket.id },
       data: { status: nextStatus, resolvedAt },
       include: ticketInclude,
@@ -273,8 +304,42 @@ export async function updateTicketStatus(organizationId, ticketId, user, members
       },
     });
 
-    return updated;
+    return result;
   });
+
+  if (ticket.customerId !== user.id) {
+    const isResolved = nextStatus === "RESOLVED";
+    const isReopened =
+      (ticket.status === "RESOLVED" || ticket.status === "CLOSED") && nextStatus === "IN_PROGRESS";
+    const type = isResolved
+      ? "TICKET_RESOLVED"
+      : isReopened
+      ? "TICKET_REOPENED"
+      : "TICKET_STATUS_CHANGED";
+
+    await notifyCustomer({
+      userId: ticket.customerId,
+      organizationId,
+      type,
+      title: isResolved
+        ? `Ticket ${updated.ticketNumber} resolved`
+        : isReopened
+        ? `Ticket ${updated.ticketNumber} reopened`
+        : `Ticket ${updated.ticketNumber} updated`,
+      message: `Status changed to ${nextStatus.replaceAll("_", " ")}.`,
+      relatedTicketId: ticket.id,
+      dedupeKey: `status:${ticket.id}:${nextStatus}`,
+      ...(isResolved && {
+        emailSubject: `Your ticket ${updated.ticketNumber} has been resolved`,
+        emailLines: [
+          `Your support ticket ${updated.ticketNumber} ("${updated.subject}") was marked as resolved.`,
+          "If you still need assistance, you can reopen it from your ResolveX dashboard.",
+        ],
+      }),
+    }).catch(() => {});
+  }
+
+  return updated;
 }
 
 export async function updateTicketPriority(organizationId, ticketId, user, membership, nextPriority) {
@@ -292,8 +357,8 @@ export async function updateTicketPriority(organizationId, ticketId, user, membe
     throw new HttpError(400, `Ticket priority is already ${nextPriority}`);
   }
 
-  return prisma.$transaction(async (tx) => {
-    const updated = await tx.ticket.update({
+  const updated = await prisma.$transaction(async (tx) => {
+    const result = await tx.ticket.update({
       where: { id: ticket.id },
       data: { priority: nextPriority },
       include: ticketInclude,
@@ -309,8 +374,22 @@ export async function updateTicketPriority(organizationId, ticketId, user, membe
       },
     });
 
-    return updated;
+    return result;
   });
+
+  if (ticket.assignedAgentId && ticket.assignedAgentId !== user.id) {
+    await notifyAssignedAgent({
+      userId: ticket.assignedAgentId,
+      organizationId,
+      type: "TICKET_PRIORITY_CHANGED",
+      title: `Priority changed on ${updated.ticketNumber}`,
+      message: `Ticket priority changed from ${ticket.priority} to ${nextPriority}.`,
+      relatedTicketId: ticket.id,
+      dedupeKey: `priority:${ticket.id}:${nextPriority}`,
+    }).catch(() => {});
+  }
+
+  return updated;
 }
 
 export async function assignTicket(organizationId, ticketId, user, assignedAgentId) {
@@ -356,8 +435,8 @@ export async function assignTicket(organizationId, ticketId, user, assignedAgent
     details = `Unassigned from ${ticket.assignedAgent.name}`;
   }
 
-  return prisma.$transaction(async (tx) => {
-    const updated = await tx.ticket.update({
+  const updated = await prisma.$transaction(async (tx) => {
+    const result = await tx.ticket.update({
       where: { id: ticket.id },
       data: { assignedAgentId: targetAgentId },
       include: ticketInclude,
@@ -373,8 +452,43 @@ export async function assignTicket(organizationId, ticketId, user, assignedAgent
       },
     });
 
-    return updated;
+    return result;
   });
+
+  if (targetAgentId) {
+    const isReassigned = Boolean(ticket.assignedAgentId && ticket.assignedAgentId !== targetAgentId);
+    await Promise.allSettled([
+      notifyAssignedAgent({
+        userId: targetAgentId,
+        organizationId,
+        type: isReassigned ? "TICKET_REASSIGNED" : "TICKET_ASSIGNED",
+        title: isReassigned
+          ? `Ticket ${updated.ticketNumber} reassigned to you`
+          : `Ticket ${updated.ticketNumber} assigned to you`,
+        message: `You have been assigned "${updated.subject}".`,
+        relatedTicketId: ticket.id,
+        dedupeKey: `assign:${ticket.id}:${targetAgentId}`,
+        emailSubject: `Ticket ${updated.ticketNumber} assigned to you`,
+        emailLines: [
+          `Ticket ${updated.ticketNumber} ("${updated.subject}") has been assigned to you.`,
+          `Priority: ${updated.priority}`,
+        ],
+      }),
+      ticket.customerId !== user.id
+        ? notifyCustomer({
+            userId: ticket.customerId,
+            organizationId,
+            type: "TICKET_ASSIGNED",
+            title: `Agent assigned to ${updated.ticketNumber}`,
+            message: `${agentName} is now handling your support ticket.`,
+            relatedTicketId: ticket.id,
+            dedupeKey: `cust-assign:${ticket.id}:${targetAgentId}`,
+          })
+        : Promise.resolve(),
+    ]);
+  }
+
+  return updated;
 }
 
 export async function listTicketActivity(organizationId, ticketId, user, membership) {

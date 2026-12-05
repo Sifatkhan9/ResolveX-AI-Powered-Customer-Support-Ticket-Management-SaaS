@@ -5,6 +5,7 @@ import HttpError from "../utils/httpError.js";
 import { assertTicketAccess } from "./ticket.service.js";
 import { UPLOADS_DIR } from "../middleware/upload.js";
 import { emitTicketMessage } from "../lib/socket.js";
+import { notifyCustomer, notifyAssignedAgent } from "./notification.service.js";
 
 const safeUserSelect = { id: true, name: true, email: true };
 
@@ -66,7 +67,7 @@ export async function createTicketMessage(organizationId, ticketId, user, member
 
     const ticket = await prisma.ticket.findFirst({
       where: { id: ticketId, organizationId },
-      select: { id: true, customerId: true, assignedAgentId: true },
+      select: { id: true, ticketNumber: true, subject: true, customerId: true, assignedAgentId: true },
     });
 
     assertTicketAccess(ticket, user, membership);
@@ -105,6 +106,37 @@ export async function createTicketMessage(organizationId, ticketId, user, member
     });
 
     emitTicketMessage(ticket.id, message);
+
+    // Internal notes must NEVER notify or email the customer.
+    if (!internalFlag) {
+      if (user.id === ticket.customerId && ticket.assignedAgentId) {
+        await notifyAssignedAgent({
+          userId: ticket.assignedAgentId,
+          organizationId,
+          type: "TICKET_REPLY",
+          title: `New customer reply on ${ticket.ticketNumber}`,
+          message: `${user.name} replied on "${ticket.subject}".`,
+          relatedTicketId: ticket.id,
+          dedupeKey: `reply:${message.id}`,
+        }).catch(() => {});
+      } else if (user.id !== ticket.customerId) {
+        await notifyCustomer({
+          userId: ticket.customerId,
+          organizationId,
+          type: "TICKET_REPLY",
+          title: `New support reply on ${ticket.ticketNumber}`,
+          message: `${user.name} replied to your support ticket.`,
+          relatedTicketId: ticket.id,
+          dedupeKey: `reply:${message.id}`,
+          emailSubject: `New reply on ticket ${ticket.ticketNumber}`,
+          emailLines: [
+            `A support team member replied to your ticket ${ticket.ticketNumber}.`,
+            "Sign in to ResolveX to read the full response and reply.",
+          ],
+        }).catch(() => {});
+      }
+    }
+
     return message;
   } catch (error) {
     await cleanupUploadedFiles(files);

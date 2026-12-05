@@ -1,8 +1,9 @@
-import { Menu, Search, Bell, LogOut } from "lucide-react";
+import { Menu, Search, LogOut } from "lucide-react";
 import { useNavigate } from "react-router";
 import { useAuth } from "../../context/AuthContext.jsx";
 import Badge from "../ui/Badge.jsx";
 import Button from "../ui/Button.jsx";
+import NotificationBell from "./NotificationBell.jsx";
 
 const roleTone = {
   ADMIN: "brand",
@@ -63,13 +64,7 @@ function Navbar({ title, onMenuClick }) {
             className="h-9 w-56 rounded-lg border border-slate-200/80 bg-white/60 pr-3 pl-9 text-sm placeholder:text-ink-400 disabled:cursor-not-allowed"
           />
         </div>
-        <button
-          type="button"
-          aria-label="Notifications"
-          className="rounded-lg p-2 text-ink-500 transition-colors hover:bg-white/70 hover:text-ink-900"
-        >
-          <Bell className="size-5" aria-hidden="true" />
-        </button>
+        <NotificationBell />
 
         {user && (
           <div className="flex items-center gap-2.5 border-l border-slate-200/70 pl-2 sm:pl-3">

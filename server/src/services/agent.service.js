@@ -1,6 +1,7 @@
 import prisma from "../lib/prisma.js";
 import HttpError from "../utils/httpError.js";
 import { WORKLOAD_THRESHOLDS, getWorkloadLevel } from "../config/workload.js";
+import { notifyOrganizationAdmins } from "./notification.service.js";
 
 const safeUserSelect = { id: true, name: true, email: true, createdAt: true };
 
@@ -167,6 +168,15 @@ export async function updateAgentStatus(organizationId, agentId, status) {
     data: { status },
     include: { user: { select: safeUserSelect } },
   });
+
+  if (status === "SUSPENDED") {
+    await notifyOrganizationAdmins(organizationId, {
+      type: "AGENT_DEACTIVATED",
+      title: `Agent ${updated.user.name} deactivated`,
+      message: `${updated.user.name} (${updated.user.email}) has been suspended.`,
+      dedupeKey: `agent-suspended:${updated.id}`,
+    }).catch(() => {});
+  }
 
   return updated;
 }

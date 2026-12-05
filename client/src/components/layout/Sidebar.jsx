@@ -3,6 +3,7 @@ import {
   LayoutDashboard,
   Ticket,
   Tag,
+  Bell,
   Users,
   UserCheck,
   BarChart3,
@@ -20,6 +21,7 @@ function getNavigationItems(dashboardPath, role) {
   return [
     { label: "Dashboard", to: dashboardPath, icon: LayoutDashboard, ready: true },
     { label: "Tickets", to: "/tickets", icon: Ticket, ready: true },
+    { label: "Notifications", to: "/notifications", icon: Bell, ready: true },
     ...(isAdmin ? [{ label: "Categories", to: "/categories", icon: Tag, ready: true }] : []),
     ...(isAdmin ? [{ label: "Agents", to: "/agents", icon: UserCheck, ready: true }] : []),
     ...(isStaff ? [{ label: "Members", to: "/members", icon: Users, ready: true }] : []),
@@ -139,7 +141,7 @@ function Sidebar({ isOpen, onClose }) {
         ))}
       </nav>
 
-      <p className="px-5 py-4 text-xs text-ink-400">ResolveX v1.0 · Phase 7</p>
+      <p className="px-5 py-4 text-xs text-ink-400">ResolveX v1.0 · Phase 8</p>
     </aside>
   );
 }

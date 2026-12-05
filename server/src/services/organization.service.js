@@ -1,6 +1,9 @@
 import crypto from "node:crypto";
+import env from "../config/env.js";
 import prisma from "../lib/prisma.js";
 import HttpError from "../utils/httpError.js";
+import { sendInvitationEmail } from "./email.service.js";
+import { notifyOrganizationAdmins } from "./notification.service.js";
 
 const INVITATION_TTL_DAYS = 7;
 
@@ -186,19 +189,31 @@ export async function createInvitation(organizationId, invitedById, { email, rol
   const tokenHash = hashInvitationToken(rawToken);
   const expiresAt = new Date(Date.now() + INVITATION_TTL_DAYS * 24 * 60 * 60 * 1000);
 
-  const invitation = await prisma.invitation.create({
-    data: {
-      organizationId,
-      invitedById,
-      email,
-      role,
-      tokenHash,
-      expiresAt,
-    },
-    select: safeInvitationSelect,
+  const [invitation, org] = await Promise.all([
+    prisma.invitation.create({
+      data: {
+        organizationId,
+        invitedById,
+        email,
+        role,
+        tokenHash,
+        expiresAt,
+      },
+      select: safeInvitationSelect,
+    }),
+    prisma.organization.findUnique({ where: { id: organizationId }, select: { name: true } }),
+  ]);
+
+  // Attempt optional SMTP delivery without blocking or failing invitation creation.
+  const inviteUrl = `${env.clientUrl}/invitations/accept?token=${rawToken}`;
+  const emailDelivery = await sendInvitationEmail({
+    to: email,
+    organizationName: org?.name || "ResolveX",
+    role,
+    inviteUrl,
   });
 
-  return { invitation, rawToken, userExists: Boolean(existingUser) };
+  return { invitation, rawToken, userExists: Boolean(existingUser), emailDelivery };
 }
 
 export async function listInvitations(organizationId) {
@@ -255,7 +270,7 @@ export async function acceptInvitation(user, token) {
     throw new HttpError(403, "This invitation was sent to a different email address");
   }
 
-  return prisma.$transaction(async (tx) => {
+  const result = await prisma.$transaction(async (tx) => {
     const existing = await tx.membership.findUnique({
       where: {
         userId_organizationId: {
@@ -286,4 +301,14 @@ export async function acceptInvitation(user, token) {
 
     return { organization: invitation.organization, membership };
   });
+
+  await notifyOrganizationAdmins(invitation.organizationId, {
+    excludeUserId: user.id,
+    type: "INVITATION_ACCEPTED",
+    title: `${user.name} joined ${invitation.organization.name}`,
+    message: `${user.name} (${user.email}) accepted their invitation as ${invitation.role}.`,
+    dedupeKey: `invite-accepted:${invitation.id}`,
+  }).catch(() => {});
+
+  return result;
 }

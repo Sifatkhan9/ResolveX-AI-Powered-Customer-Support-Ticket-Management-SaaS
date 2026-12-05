@@ -73,6 +73,19 @@ enum AiAnalysisStatus {
   FAILED
 }
 
+enum NotificationType {
+  TICKET_CREATED
+  TICKET_ASSIGNED
+  TICKET_REASSIGNED
+  TICKET_REPLY
+  TICKET_STATUS_CHANGED
+  TICKET_RESOLVED
+  TICKET_REOPENED
+  TICKET_PRIORITY_CHANGED
+  INVITATION_ACCEPTED
+  AGENT_DEACTIVATED
+}
+
 model User {
   id               String           @id @default(cuid())
   name             String
@@ -90,8 +103,10 @@ model User {
   ticketActivities  TicketActivity[]
   ticketMessages    TicketMessage[]
   ticketAttachments TicketAttachment[]
-  aiPriorityReviews TicketAiAnalysis[] @relation("AiPriorityReviewer")
-  aiReplyDrafts     AiReplyDraft[]
+  aiPriorityReviews      TicketAiAnalysis[]      @relation("AiPriorityReviewer")
+  aiReplyDrafts          AiReplyDraft[]
+  notifications          Notification[]
+  notificationPreference NotificationPreference?
 }
 
 model Organization {
@@ -108,6 +123,7 @@ model Organization {
   invitations   Invitation[]
   categories    TicketCategory[]
   tickets       Ticket[]
+  notifications Notification[]
 }
 
 model Membership {
@@ -188,6 +204,7 @@ model Ticket {
   attachments   TicketAttachment[]
   aiAnalysis    TicketAiAnalysis?
   aiReplyDrafts AiReplyDraft[]
+  notifications Notification[]
 
   @@unique([organizationId, ticketNumber])
   @@index([organizationId, status])
@@ -297,4 +314,38 @@ model AiReplyDraft {
 
   @@index([ticketId, createdAt])
   @@index([organizationId])
+}
+
+model Notification {
+  id              String           @id @default(cuid())
+  userId          String
+  organizationId  String
+  type            NotificationType
+  title           String
+  message         String
+  relatedTicketId String?
+  dedupeKey       String?
+  isRead          Boolean          @default(false)
+  readAt          DateTime?
+  createdAt       DateTime         @default(now())
+
+  user          User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization  Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  relatedTicket Ticket?      @relation(fields: [relatedTicketId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead, createdAt])
+  @@index([userId, organizationId, createdAt])
+  @@index([userId, dedupeKey])
+}
+
+model NotificationPreference {
+  id                String   @id @default(cuid())
+  userId            String   @unique
+  inAppEnabled      Boolean  @default(true)
+  emailEnabled      Boolean  @default(true)
+  ticketReplyEmails Boolean  @default(true)
+  assignmentEmails  Boolean  @default(true)
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }

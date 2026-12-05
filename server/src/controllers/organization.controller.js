@@ -88,7 +88,7 @@ export async function removeMember(req, res) {
 
 export async function sendInvitation(req, res) {
   const input = validateInvitationInput(req.body ?? {});
-  const { invitation, rawToken, userExists } = await createInvitation(
+  const { invitation, rawToken, userExists, emailDelivery } = await createInvitation(
     req.organization.id,
     req.user.id,
     input
@@ -102,10 +102,7 @@ export async function sendInvitation(req, res) {
       devToken: rawToken,
       devInviteLink: `/invitations/accept?token=${rawToken}`,
     }),
-    emailDelivery: {
-      sent: false,
-      reason: "Email delivery is not configured yet (scheduled for Phase 8).",
-    },
+    emailDelivery,
   });
 }
 

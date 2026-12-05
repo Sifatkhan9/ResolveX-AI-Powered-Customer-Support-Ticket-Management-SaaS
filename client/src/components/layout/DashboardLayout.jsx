@@ -11,6 +11,7 @@ const pageTitles = {
   "/onboarding": "Workspace Onboarding",
   "/tickets": "Support Tickets",
   "/categories": "Ticket Categories",
+  "/notifications": "Notifications",
   "/members": "Organization Members",
   "/agents": "Agent Management",
   "/settings": "Organization Settings",

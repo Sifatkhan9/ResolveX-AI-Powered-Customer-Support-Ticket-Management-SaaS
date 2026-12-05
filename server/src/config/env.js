@@ -33,6 +33,13 @@ const env = {
   aiBaseUrl: (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, ""),
   aiModel: process.env.AI_MODEL || "gpt-4o-mini",
   aiTimeoutMs: Math.max(2000, Number(process.env.AI_TIMEOUT_MS) || 15000),
+
+  // Optional SMTP settings for email notifications. In-app notifications work without them.
+  smtpHost: process.env.SMTP_HOST || "",
+  smtpPort: Number(process.env.SMTP_PORT) || 587,
+  smtpUser: process.env.SMTP_USER || "",
+  smtpPass: process.env.SMTP_PASS || "",
+  smtpFrom: process.env.SMTP_FROM || "ResolveX <no-reply@resolvex.local>",
 };
 
 export default env;

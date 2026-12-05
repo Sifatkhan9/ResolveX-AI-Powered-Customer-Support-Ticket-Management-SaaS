@@ -54,6 +54,10 @@ export function initSocket(httpServer) {
   });
 
   ioInstance.on("connection", (socket) => {
+    // Automatically join a private room for this authenticated user ONLY.
+    // Clients can never subscribe to another user's notification room.
+    socket.join(`user:${socket.data.user.id}`);
+
     socket.on("ticket:join", async ({ ticketId, organizationId } = {}, ack) => {
       try {
         if (!ticketId) throw new Error("ticketId is required");
@@ -110,4 +114,9 @@ export function emitTicketMessage(ticketId, message) {
   // Internal notes are emitted ONLY to the staff room so customers never receive them.
   const room = message.isInternal ? `ticket:${ticketId}:staff` : `ticket:${ticketId}`;
   ioInstance.to(room).emit("message:created", { ticketId, message });
+}
+
+export function emitUserNotification(userId, notification) {
+  if (!ioInstance || !userId) return;
+  ioInstance.to(`user:${userId}`).emit("notification:new", { notification });
 }
