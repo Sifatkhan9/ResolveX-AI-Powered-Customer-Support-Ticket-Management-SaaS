@@ -26,31 +26,61 @@ enum InvitationStatus {
   REVOKED
 }
 
+enum TicketPriority {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+enum TicketStatus {
+  OPEN
+  IN_PROGRESS
+  WAITING_FOR_CUSTOMER
+  RESOLVED
+  CLOSED
+}
+
+enum TicketActivityAction {
+  CREATED
+  STATUS_CHANGED
+  PRIORITY_CHANGED
+  CATEGORY_CHANGED
+  ASSIGNED
+  UPDATED
+}
+
 model User {
-  id           String       @id @default(cuid())
-  name         String
-  email        String       @unique
-  passwordHash String
-  role         Role         @default(CUSTOMER)
-  isActive     Boolean      @default(true)
-  tokenVersion Int          @default(0)
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
-  memberships  Membership[]
-  invitations  Invitation[] @relation("InvitedBy")
+  id               String           @id @default(cuid())
+  name             String
+  email            String           @unique
+  passwordHash     String
+  role             Role             @default(CUSTOMER)
+  isActive         Boolean          @default(true)
+  tokenVersion     Int              @default(0)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  memberships      Membership[]
+  invitations      Invitation[]     @relation("InvitedBy")
+  customerTickets  Ticket[]         @relation("CustomerTickets")
+  assignedTickets  Ticket[]         @relation("AssignedTickets")
+  ticketActivities TicketActivity[]
 }
 
 model Organization {
-  id           String       @id @default(cuid())
-  name         String
-  slug         String       @unique
-  description  String?
-  contactEmail String?
-  logoUrl      String?
-  createdAt    DateTime     @default(now())
-  updatedAt    DateTime     @updatedAt
-  memberships  Membership[]
-  invitations  Invitation[]
+  id            String           @id @default(cuid())
+  name          String
+  slug          String           @unique
+  description   String?
+  contactEmail  String?
+  logoUrl       String?
+  ticketCounter Int              @default(0)
+  createdAt     DateTime         @default(now())
+  updatedAt     DateTime         @updatedAt
+  memberships   Membership[]
+  invitations   Invitation[]
+  categories    TicketCategory[]
+  tickets       Ticket[]
 }
 
 model Membership {
@@ -87,4 +117,64 @@ model Invitation {
 
   @@index([organizationId, status])
   @@index([email, status])
+}
+
+model TicketCategory {
+  id             String   @id @default(cuid())
+  organizationId String
+  name           String
+  description    String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  tickets      Ticket[]
+
+  @@unique([organizationId, name])
+  @@index([organizationId])
+}
+
+model Ticket {
+  id              String         @id @default(cuid())
+  ticketNumber    String
+  organizationId  String
+  customerId      String
+  assignedAgentId String?
+  categoryId      String?
+  subject         String
+  description     String
+  priority        TicketPriority @default(MEDIUM)
+  status          TicketStatus   @default(OPEN)
+  resolvedAt      DateTime?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+
+  organization  Organization     @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  customer      User             @relation("CustomerTickets", fields: [customerId], references: [id], onDelete: Cascade)
+  assignedAgent User?            @relation("AssignedTickets", fields: [assignedAgentId], references: [id], onDelete: SetNull)
+  category      TicketCategory?  @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  activities    TicketActivity[]
+
+  @@unique([organizationId, ticketNumber])
+  @@index([organizationId, status])
+  @@index([organizationId, priority])
+  @@index([organizationId, customerId])
+  @@index([organizationId, assignedAgentId])
+  @@index([organizationId, createdAt])
+}
+
+model TicketActivity {
+  id             String               @id @default(cuid())
+  ticketId       String
+  organizationId String
+  actorId        String
+  action         TicketActivityAction
+  details        String
+  createdAt      DateTime             @default(now())
+
+  ticket Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  actor  User   @relation(fields: [actorId], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
+  @@index([organizationId])
 }

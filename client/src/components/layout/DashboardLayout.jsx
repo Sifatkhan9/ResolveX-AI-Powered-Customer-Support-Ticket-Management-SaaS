@@ -9,6 +9,8 @@ const pageTitles = {
   "/agent": "Agent Workspace",
   "/admin": "Admin Console",
   "/onboarding": "Workspace Onboarding",
+  "/tickets": "Support Tickets",
+  "/categories": "Ticket Categories",
   "/members": "Organization Members",
   "/agents": "Agent Management",
   "/settings": "Organization Settings",

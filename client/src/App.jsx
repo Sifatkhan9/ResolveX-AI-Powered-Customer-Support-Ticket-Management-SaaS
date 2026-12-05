@@ -7,6 +7,9 @@ import OnboardingPage from "./pages/OnboardingPage.jsx";
 import OrgSettingsPage from "./pages/OrgSettingsPage.jsx";
 import MembersPage from "./pages/MembersPage.jsx";
 import AgentsPage from "./pages/AgentsPage.jsx";
+import TicketsPage from "./pages/TicketsPage.jsx";
+import TicketDetailPage from "./pages/TicketDetailPage.jsx";
+import CategoriesPage from "./pages/CategoriesPage.jsx";
 import AcceptInvitationPage from "./pages/AcceptInvitationPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
@@ -31,6 +34,8 @@ function App() {
         <Route element={<DashboardLayout />}>
           <Route path="/onboarding" element={<OnboardingPage />} />
           <Route path="/invitations/accept" element={<AcceptInvitationPage />} />
+          <Route path="/tickets" element={<TicketsPage />} />
+          <Route path="/tickets/:id" element={<TicketDetailPage />} />
 
           <Route element={<ProtectedRoute allowedRoles={["CUSTOMER"]} />}>
             <Route path="/customer" element={<DashboardPage />} />
@@ -41,6 +46,7 @@ function App() {
           <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
             <Route path="/admin" element={<DashboardPage />} />
             <Route path="/agents" element={<AgentsPage />} />
+            <Route path="/categories" element={<CategoriesPage />} />
             <Route path="/settings" element={<OrgSettingsPage />} />
           </Route>
           <Route element={<ProtectedRoute allowedRoles={["ADMIN", "AGENT"]} />}>

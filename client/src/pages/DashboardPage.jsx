@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Server, Database, Clock, Ticket, Palette, Mail, Building2 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import api, { getErrorMessage } from "../services/api.js";
+import { STATUS_TONE, PRIORITY_TONE, STATUS_LABELS, PRIORITY_LABELS } from "../utils/ticketMeta.js";
 import Card from "../components/ui/Card.jsx";
 import StatCard from "../components/ui/StatCard.jsx";
 import Table from "../components/ui/Table.jsx";
@@ -12,10 +13,35 @@ import Input from "../components/ui/Input.jsx";
 import Modal from "../components/ui/Modal.jsx";
 
 const ticketColumns = [
-  { key: "title", header: "Ticket" },
-  { key: "customer", header: "Customer" },
-  { key: "status", header: "Status" },
-  { key: "priority", header: "Priority" },
+  {
+    key: "ticketNumber",
+    header: "Ticket",
+    render: (t) => (
+      <Link to={`/tickets/${t.id}`} className="font-medium text-brand-700 hover:underline">
+        <span className="mr-2 font-mono text-xs">{t.ticketNumber}</span>
+        {t.subject}
+      </Link>
+    ),
+  },
+  {
+    key: "customer",
+    header: "Customer",
+    render: (t) => t.customer?.name || "—",
+  },
+  {
+    key: "status",
+    header: "Status",
+    render: (t) => (
+      <Badge tone={STATUS_TONE[t.status]} withDot>
+        {STATUS_LABELS[t.status]}
+      </Badge>
+    ),
+  },
+  {
+    key: "priority",
+    header: "Priority",
+    render: (t) => <Badge tone={PRIORITY_TONE[t.priority]}>{PRIORITY_LABELS[t.priority]}</Badge>,
+  },
 ];
 
 function formatUptime(totalSeconds) {
@@ -27,9 +53,24 @@ function formatUptime(totalSeconds) {
 function DashboardPage() {
   const { user, effectiveRole, currentOrg } = useAuth();
   const [health, setHealth] = useState(null);
+  const [recentTickets, setRecentTickets] = useState([]);
+  const [isTicketsLoading, setIsTicketsLoading] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+
+  useEffect(() => {
+    if (!currentOrg) {
+      setRecentTickets([]);
+      return;
+    }
+    setIsTicketsLoading(true);
+    api
+      .get("/tickets", { params: { limit: 5, page: 1 } })
+      .then((res) => setRecentTickets(res.data.tickets || []))
+      .catch(() => setRecentTickets([]))
+      .finally(() => setIsTicketsLoading(false));
+  }, [currentOrg]);
 
   useEffect(() => {
     async function loadHealth() {
@@ -110,11 +151,24 @@ function DashboardPage() {
         />
       </div>
 
-      <Card title="Recent tickets" description="The latest support requests across your workspace" padded={false}>
-        {/* Tickets come from the database in Phase 4, so this list is empty for now */}
+      <Card
+        title="Recent tickets"
+        description="The latest support requests across your workspace"
+        actions={
+          currentOrg && (
+            <Link to="/tickets">
+              <Button size="sm" variant="secondary">
+                View all
+              </Button>
+            </Link>
+          )
+        }
+        padded={false}
+      >
         <Table
           columns={ticketColumns}
-          rows={[]}
+          rows={recentTickets}
+          isLoading={isTicketsLoading}
           emptyTitle="No tickets yet"
           emptyDescription="When customers submit support requests, they will appear here."
         />

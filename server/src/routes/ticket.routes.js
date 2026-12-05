@@ -1,0 +1,28 @@
+import { Router } from "express";
+import { requireAuth } from "../middleware/auth.js";
+import { requireOrg, requireOrgRole } from "../middleware/orgAuth.js";
+import {
+  postTicket,
+  getTickets,
+  getTicket,
+  patchTicket,
+  patchTicketStatus,
+  patchTicketPriority,
+  patchTicketAssign,
+  getTicketActivity,
+} from "../controllers/ticket.controller.js";
+
+const router = Router();
+
+router.use(requireAuth, requireOrg);
+
+router.post("/", postTicket);
+router.get("/", getTickets);
+router.get("/:id", getTicket);
+router.patch("/:id", patchTicket);
+router.patch("/:id/status", patchTicketStatus);
+router.patch("/:id/priority", requireOrgRole("ADMIN", "AGENT"), patchTicketPriority);
+router.patch("/:id/assign", requireOrgRole("ADMIN"), patchTicketAssign);
+router.get("/:id/activity", getTicketActivity);
+
+export default router;

@@ -2,6 +2,7 @@ import { NavLink, useNavigate } from "react-router";
 import {
   LayoutDashboard,
   Ticket,
+  Tag,
   Users,
   UserCheck,
   BarChart3,
@@ -18,7 +19,8 @@ function getNavigationItems(dashboardPath, role) {
 
   return [
     { label: "Dashboard", to: dashboardPath, icon: LayoutDashboard, ready: true },
-    { label: "Tickets", to: "/tickets", icon: Ticket, ready: false },
+    { label: "Tickets", to: "/tickets", icon: Ticket, ready: true },
+    ...(isAdmin ? [{ label: "Categories", to: "/categories", icon: Tag, ready: true }] : []),
     ...(isAdmin ? [{ label: "Agents", to: "/agents", icon: UserCheck, ready: true }] : []),
     ...(isStaff ? [{ label: "Members", to: "/members", icon: Users, ready: true }] : []),
     { label: "Analytics", to: "/analytics", icon: BarChart3, ready: false },
@@ -137,7 +139,7 @@ function Sidebar({ isOpen, onClose }) {
         ))}
       </nav>
 
-      <p className="px-5 py-4 text-xs text-ink-400">ResolveX v1.0 · Phase 3</p>
+      <p className="px-5 py-4 text-xs text-ink-400">ResolveX v1.0 · Phase 4</p>
     </aside>
   );
 }

@@ -4,48 +4,52 @@
 - **Phase 1 (Project Foundation):** ✅ Complete
 - **Phase 2 (Authentication & Authorization):** ✅ Complete
 - **Phase 3 (Organization Management & Multi-Tenant Architecture):** ✅ Complete
-- **Next Phase:** Phase 4 – Ticket Management
+- **Phase 4 (Complete Ticket Management System):** ✅ Complete
+- **Next Phase:** Phase 5 – Agent Management (agent workloads, dedicated agent dashboard, advanced assignment)
 
-## Database Changes (Phase 3)
-- Added `Organization`, `Membership`, `Invitation` models, plus `MembershipStatus` (`ACTIVE`, `SUSPENDED`) and `InvitationStatus` (`PENDING`, `ACCEPTED`, `REVOKED`) enums in `server/prisma/schema.prisma`.
-- Enforced `@@unique([userId, organizationId])` on `Membership` and unique `slug` on `Organization`, with indexes on `(organizationId, role, status)` and `(userId, status)`.
-- Applied migration `20261205122000_add_organizations_memberships`.
+## Database Changes (Phase 4)
+- Added `TicketCategory`, `Ticket`, and `TicketActivity` models plus `TicketPriority` (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`), `TicketStatus` (`OPEN`, `IN_PROGRESS`, `WAITING_FOR_CUSTOMER`, `RESOLVED`, `CLOSED`), and `TicketActivityAction` enums in `server/prisma/schema.prisma`.
+- Added atomic `ticketCounter` on `Organization` for per-organization sequential `TKT-0001` ticket numbers with `@@unique([organizationId, ticketNumber])` and indexes on `(organizationId, status/priority/customerId/assignedAgentId/createdAt)`.
+- Applied migration `20261205122634_add_tickets_categories_activities`.
 
-## API Endpoints (Phase 3)
-- `POST /api/organizations` — Create organization + `ADMIN` membership in a transaction; sets `resolvex_org` cookie
-- `GET /api/organizations` — List organizations where the current user has an `ACTIVE` membership
-- `POST /api/organizations/switch` — Switch active workspace after verifying membership
-- `POST /api/organizations/invitations/accept` — Accept a pending invitation token and join as the invited role
-- `GET /api/organizations/current` — View current organization & membership
-- `PUT /api/organizations/current` — Update current organization profile (`ADMIN` only)
-- `GET /api/organizations/current/members` — List current organization members (`ADMIN`, `AGENT`)
-- `PATCH /api/organizations/current/members/:memberId` — Update member role/status (`ADMIN` only, last active admin protected)
-- `DELETE /api/organizations/current/members/:memberId` — Remove member (`ADMIN` only, last active admin protected)
-- `GET /api/organizations/current/invitations` — List invitations (`ADMIN` only)
-- `POST /api/organizations/current/invitations` — Create invitation token (`ADMIN` only; returns shareable link)
-- `DELETE /api/organizations/current/invitations/:invitationId` — Revoke pending invitation (`ADMIN` only)
+## APIs Implemented (Phase 4)
+- **Tickets (`/api/tickets`):**
+  - `POST /api/tickets` — Create ticket (server sets `customerId`, `organizationId`, `status: OPEN`, sequential `ticketNumber`, and `CREATED` activity)
+  - `GET /api/tickets` — Role-scoped list with search (`ticketNumber` / `subject`), filters (`status`, `priority`, `categoryId`, `assignedAgentId`, `createdFrom`, `createdTo`), sorting, and pagination metadata
+  - `GET /api/tickets/:id` — Ticket detail with strict org + role access check
+  - `PATCH /api/tickets/:id` — Update subject/description/category (records `UPDATED` / `CATEGORY_CHANGED`)
+  - `PATCH /api/tickets/:id/status` — Controlled lifecycle transition with validation & `resolvedAt` tracking
+  - `PATCH /api/tickets/:id/priority` — Priority update (`ADMIN`, `AGENT`)
+  - `PATCH /api/tickets/:id/assign` — Agent assignment (`ADMIN` only, verifies target is active org `AGENT`/`ADMIN`)
+  - `GET /api/tickets/:id/activity` — Ticket audit history timeline
+- **Categories (`/api/categories`):** `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id` (writes `ADMIN` only, org-scoped)
 
-## Authorization & Data Isolation Rules
-- `requireOrg` resolves the active organization from `X-Organization-Id` or `resolvex_org` cookie (or the user's first active membership) and **always** verifies an `ACTIVE` `Membership` row in PostgreSQL.
-- `requireOrgRole(...roles)` checks `req.membership.role` from PostgreSQL, never trusting client-supplied roles or organization IDs.
-- All member, invitation, and organization updates scope queries by `req.organization.id`, preventing IDOR across organizations.
+## Frontend Pages Completed (Phase 4)
+- `client/src/pages/TicketsPage.jsx` — Role-aware ticket queue (Customer / Agent / Admin) with search, status/priority/category/assignment filters, pagination, and Create Ticket modal
+- `client/src/pages/TicketDetailPage.jsx` — Full ticket metadata, role-gated status/priority/category/assignment controls, and activity timeline
+- `client/src/pages/CategoriesPage.jsx` — Admin category management
+- Updated `DashboardPage.jsx` to render live recent tickets from `GET /api/tickets?limit=5`
+
+## Security & Ticket Workflow
+- All queries are scoped by `req.organization.id` from verified `Membership`.
+- Customers only see/open their own tickets and can only reopen/close a `RESOLVED` ticket.
+- Agents see assigned + unassigned tickets in their org and cannot access tickets assigned to other agents or reassign tickets.
+- Admins manage all tickets, assignments, and categories strictly within their own organization.
+- Lifecycle transitions are validated against `ALLOWED_STATUS_TRANSITIONS` on the backend.
 
 ## Tests Executed & Results
-All 12 Phase 3 multi-tenant security tests + all 12 Phase 2 auth tests + frontend production build passed:
-1. Create organization + `ADMIN` membership (`201`) — PASS
-2. Duplicate slug rejected (`409`) — PASS
-3. View current organization (`200`) — PASS
-4. Update organization settings (`200`) — PASS
-5. List organization members without `passwordHash` (`200`) — PASS
-6. Invite agent (`201`) & agent accepts invitation (`200`) — PASS
-7. Agent blocked from changing memberships (`403`) — PASS
-8. Agent blocked from updating organization settings (`403`) — PASS
-9. Cross-organization header/switch spoofing blocked (`403`) — PASS
-10. IDOR on another organization's `memberId` blocked (`404`) — PASS
-11. Agent blocked from admin-only invitation endpoints (`403`) — PASS
-12. Last active admin protected from demotion/suspension/removal (`400`) — PASS
+All 18 Phase 4 test scenarios passed against live Express + PostgreSQL:
+1–2. Customer ticket creation, `TKT-0001` generation, forged `customerId`/`organizationId` ignored — PASS
+3–5. Customer sees only own tickets, opens own (`200`), blocked from another customer's (`403`) — PASS
+6–7. Agent opens assigned ticket (`200`), blocked from another agent's assigned ticket (`403`) — PASS
+8–10. Admin lists all org tickets & assigns agent (`200`), unauthorized assignment rejected (`403`) — PASS
+11–12. Valid status transitions (`OPEN -> IN_PROGRESS -> RESOLVED` with `resolvedAt`) & invalid jump rejected (`400`) — PASS
+13. Priority update works for Agent (`200`) & blocked for Customer (`403`) — PASS
+14–16. Search by `ticketNumber`, combined filters, and pagination metadata — PASS
+17. Ticket activity log records `CREATED`, `ASSIGNED`, `STATUS_CHANGED`, `PRIORITY_CHANGED` — PASS
+18. Cross-organization isolation (`404` on Org B querying Org A ticket/activity, `403` on spoofed header) — PASS
 - Frontend `npm run build`: PASS
 
 ## Known Limitations
-- Email delivery for invitations is not configured yet (Phase 8); admins copy and share the generated invite link/token directly.
-- Company logo uses a validated `logoUrl` (`http://` / `https://`); local file uploads arrive in Phase 6.
+- Ticket conversations, replies, internal notes, and file attachments are intentionally separated for Phase 6.
+- Agent workload balancing and dedicated agent metrics arrive in Phase 5.
