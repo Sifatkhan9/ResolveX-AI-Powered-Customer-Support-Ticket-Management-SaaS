@@ -1,6 +1,8 @@
 import prisma from "../lib/prisma.js";
 import HttpError from "../utils/httpError.js";
 import { ALLOWED_STATUS_TRANSITIONS } from "../utils/ticketValidators.js";
+import { isAiConfigured } from "./ai/provider.service.js";
+import { analyzeTicket } from "./ai/ticketAi.service.js";
 
 const safeUserSelect = { id: true, name: true, email: true };
 
@@ -46,7 +48,7 @@ async function validateOrgCategory(organizationId, categoryId) {
 export async function createTicket(organizationId, user, input) {
   const category = await validateOrgCategory(organizationId, input.categoryId);
 
-  return prisma.$transaction(async (tx) => {
+  const ticket = await prisma.$transaction(async (tx) => {
     const org = await tx.organization.update({
       where: { id: organizationId },
       data: { ticketCounter: { increment: 1 } },
@@ -55,7 +57,7 @@ export async function createTicket(organizationId, user, input) {
 
     const ticketNumber = formatTicketNumber(org.ticketCounter);
 
-    const ticket = await tx.ticket.create({
+    const created = await tx.ticket.create({
       data: {
         ticketNumber,
         organizationId,
@@ -71,16 +73,25 @@ export async function createTicket(organizationId, user, input) {
 
     await tx.ticketActivity.create({
       data: {
-        ticketId: ticket.id,
+        ticketId: created.id,
         organizationId,
         actorId: user.id,
         action: "CREATED",
-        details: `Ticket ${ticketNumber} created with priority ${ticket.priority}`,
+        details: `Ticket ${ticketNumber} created with priority ${created.priority}`,
       },
     });
 
-    return ticket;
+    return created;
   });
+
+  // Trigger non-blocking AI triage only when an AI provider key is configured.
+  if (isAiConfigured()) {
+    analyzeTicket(organizationId, ticket.id, user, { role: "ADMIN" }).catch((err) => {
+      console.warn("Background AI ticket analysis skipped:", err.message);
+    });
+  }
+
+  return ticket;
 }
 
 export async function listTickets(organizationId, user, membership, filters) {

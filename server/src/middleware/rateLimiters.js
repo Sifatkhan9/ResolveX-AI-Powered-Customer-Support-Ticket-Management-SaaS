@@ -24,3 +24,10 @@ export const registerLimiter = rateLimit({
   windowMs: ONE_HOUR,
   limit: 10,
 });
+
+// Protects AI endpoints from accidental bursts or abuse: 30 requests / 15 min per IP.
+export const aiLimiter = rateLimit({
+  ...commonOptions,
+  windowMs: FIFTEEN_MINUTES,
+  limit: 30,
+});

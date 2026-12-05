@@ -50,6 +50,29 @@ enum TicketActivityAction {
   UPDATED
 }
 
+enum SentimentType {
+  POSITIVE
+  NEUTRAL
+  NEGATIVE
+}
+
+enum FrustrationLevel {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum RecommendationDecision {
+  PENDING
+  ACCEPTED
+  REJECTED
+}
+
+enum AiAnalysisStatus {
+  COMPLETED
+  FAILED
+}
+
 model User {
   id               String           @id @default(cuid())
   name             String
@@ -67,6 +90,8 @@ model User {
   ticketActivities  TicketActivity[]
   ticketMessages    TicketMessage[]
   ticketAttachments TicketAttachment[]
+  aiPriorityReviews TicketAiAnalysis[] @relation("AiPriorityReviewer")
+  aiReplyDrafts     AiReplyDraft[]
 }
 
 model Organization {
@@ -133,6 +158,7 @@ model TicketCategory {
 
   organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   tickets      Ticket[]
+  aiAnalyses   TicketAiAnalysis[]
 
   @@unique([organizationId, name])
   @@index([organizationId])
@@ -160,6 +186,8 @@ model Ticket {
   activities    TicketActivity[]
   messages      TicketMessage[]
   attachments   TicketAttachment[]
+  aiAnalysis    TicketAiAnalysis?
+  aiReplyDrafts AiReplyDraft[]
 
   @@unique([organizationId, ticketNumber])
   @@index([organizationId, status])
@@ -221,5 +249,52 @@ model TicketAttachment {
 
   @@index([ticketId])
   @@index([messageId])
+  @@index([organizationId])
+}
+
+model TicketAiAnalysis {
+  id                    String                 @id @default(cuid())
+  ticketId              String                 @unique
+  organizationId        String
+  suggestedCategoryId   String?
+  suggestedCategoryName String?
+  categoryConfidence    Float?
+  recommendedPriority   TicketPriority?
+  priorityConfidence    Float?
+  priorityReason        String?
+  priorityDecision      RecommendationDecision @default(PENDING)
+  priorityDecidedById   String?
+  priorityDecidedAt     DateTime?
+  sentiment             SentimentType?
+  frustrationLevel      FrustrationLevel?
+  sentimentReason       String?
+  contentHash           String?
+  status                AiAnalysisStatus       @default(COMPLETED)
+  errorMessage          String?
+  providerModel         String?
+  analyzedAt            DateTime               @default(now())
+  updatedAt             DateTime               @updatedAt
+
+  ticket            Ticket          @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  suggestedCategory TicketCategory? @relation(fields: [suggestedCategoryId], references: [id], onDelete: SetNull)
+  priorityDecidedBy User?           @relation("AiPriorityReviewer", fields: [priorityDecidedById], references: [id], onDelete: SetNull)
+
+  @@index([organizationId, recommendedPriority, priorityDecision])
+  @@index([organizationId, sentiment])
+}
+
+model AiReplyDraft {
+  id             String   @id @default(cuid())
+  ticketId       String
+  organizationId String
+  createdById    String
+  draftText      String
+  providerModel  String?
+  createdAt      DateTime @default(now())
+
+  ticket    Ticket @relation(fields: [ticketId], references: [id], onDelete: Cascade)
+  createdBy User   @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([ticketId, createdAt])
   @@index([organizationId])
 }

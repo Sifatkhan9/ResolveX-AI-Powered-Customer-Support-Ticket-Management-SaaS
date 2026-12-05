@@ -14,7 +14,7 @@ function formatFileSize(bytes) {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function TicketConversation({ ticketId, organizationId }) {
+function TicketConversation({ ticketId, organizationId, externalDraft, onExternalDraftApplied }) {
   const { user, effectiveRole } = useAuth();
   const [messages, setMessages] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -29,6 +29,14 @@ function TicketConversation({ ticketId, organizationId }) {
 
   const fileInputRef = useRef(null);
   const isStaff = effectiveRole === "ADMIN" || effectiveRole === "AGENT";
+
+  useEffect(() => {
+    if (externalDraft) {
+      setBody(externalDraft);
+      setIsInternal(false);
+      onExternalDraftApplied?.();
+    }
+  }, [externalDraft, onExternalDraftApplied]);
 
   useEffect(() => {
     let ignore = false;

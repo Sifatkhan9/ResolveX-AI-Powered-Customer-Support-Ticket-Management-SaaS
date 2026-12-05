@@ -27,6 +27,12 @@ const env = {
   // "lax" works when frontend and API share a site. Use "none" (with HTTPS)
   // only if they are deployed on completely different domains.
   cookieSameSite: process.env.COOKIE_SAMESITE || "lax",
+
+  // Optional AI provider settings (OpenAI-compatible). App runs safely without them.
+  aiApiKey: process.env.AI_API_KEY || "",
+  aiBaseUrl: (process.env.AI_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, ""),
+  aiModel: process.env.AI_MODEL || "gpt-4o-mini",
+  aiTimeoutMs: Math.max(2000, Number(process.env.AI_TIMEOUT_MS) || 15000),
 };
 
 export default env;

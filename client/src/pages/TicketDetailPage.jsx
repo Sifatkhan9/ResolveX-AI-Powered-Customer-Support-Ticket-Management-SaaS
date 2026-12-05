@@ -16,6 +16,8 @@ import Badge from "../components/ui/Badge.jsx";
 import Button from "../components/ui/Button.jsx";
 import Spinner from "../components/ui/Spinner.jsx";
 import TicketConversation from "../components/tickets/TicketConversation.jsx";
+import AiInsightsPanel from "../components/tickets/AiInsightsPanel.jsx";
+import AiReplyAssistant from "../components/tickets/AiReplyAssistant.jsx";
 
 function TicketDetailPage() {
   const { id } = useParams();
@@ -29,6 +31,7 @@ function TicketDetailPage() {
   const [errorMessage, setErrorMessage] = useState("");
   const [actionError, setActionError] = useState("");
   const [isUpdating, setIsUpdating] = useState(false);
+  const [insertedDraft, setInsertedDraft] = useState("");
 
   const isAdmin = effectiveRole === "ADMIN";
   const isStaff = effectiveRole === "ADMIN" || effectiveRole === "AGENT";
@@ -153,7 +156,16 @@ function TicketDetailPage() {
             </p>
           </Card>
 
-          <TicketConversation ticketId={ticket.id} organizationId={ticket.organization.id} />
+          <TicketConversation
+            ticketId={ticket.id}
+            organizationId={ticket.organization.id}
+            externalDraft={insertedDraft}
+            onExternalDraftApplied={() => setInsertedDraft("")}
+          />
+
+          {isStaff && (
+            <AiReplyAssistant ticketId={ticket.id} onInsertDraft={(text) => setInsertedDraft(text)} />
+          )}
 
           <Card title="Activity history" description="Audit log of ticket lifecycle events">
             {activities.length === 0 ? (
@@ -177,6 +189,8 @@ function TicketDetailPage() {
         </div>
 
         <div className="space-y-6">
+          {isStaff && <AiInsightsPanel ticketId={ticket.id} onPriorityAccepted={loadTicket} />}
+
           <Card title="Ticket details">
             <dl className="space-y-3 text-sm">
               <div className="flex items-center justify-between">

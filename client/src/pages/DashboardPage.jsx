@@ -1,6 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Server, Database, Clock, Ticket, Palette, Mail, Building2 } from "lucide-react";
+import {
+  Server,
+  Database,
+  Clock,
+  Ticket,
+  Palette,
+  Mail,
+  Building2,
+  Flame,
+  Frown,
+  Sparkles,
+} from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
 import api, { getErrorMessage } from "../services/api.js";
 import { STATUS_TONE, PRIORITY_TONE, STATUS_LABELS, PRIORITY_LABELS } from "../utils/ticketMeta.js";
@@ -54,14 +65,18 @@ function DashboardPage() {
   const { user, effectiveRole, currentOrg } = useAuth();
   const [health, setHealth] = useState(null);
   const [recentTickets, setRecentTickets] = useState([]);
+  const [aiInsights, setAiInsights] = useState(null);
   const [isTicketsLoading, setIsTicketsLoading] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState("");
   const [isPreviewOpen, setIsPreviewOpen] = useState(false);
 
+  const isStaff = effectiveRole === "ADMIN" || effectiveRole === "AGENT";
+
   useEffect(() => {
     if (!currentOrg) {
       setRecentTickets([]);
+      setAiInsights(null);
       return;
     }
     setIsTicketsLoading(true);
@@ -70,7 +85,14 @@ function DashboardPage() {
       .then((res) => setRecentTickets(res.data.tickets || []))
       .catch(() => setRecentTickets([]))
       .finally(() => setIsTicketsLoading(false));
-  }, [currentOrg]);
+
+    if (isStaff) {
+      api
+        .get("/ai/insights")
+        .then((res) => setAiInsights(res.data))
+        .catch(() => setAiInsights(null));
+    }
+  }, [currentOrg, isStaff]);
 
   useEffect(() => {
     async function loadHealth() {
@@ -150,6 +172,32 @@ function DashboardPage() {
           footer={health ? `Checked ${new Date(health.timestamp).toLocaleTimeString()}` : "Not available"}
         />
       </div>
+
+      {isStaff && aiInsights && (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <StatCard
+            label="AI critical recommended"
+            icon={Flame}
+            tone="rose"
+            value={aiInsights.summary.criticalRecommended}
+            footer="Tickets flagged CRITICAL by AI"
+          />
+          <StatCard
+            label="Negative sentiment"
+            icon={Frown}
+            tone="amber"
+            value={aiInsights.summary.negativeSentiment}
+            footer="Customer messages needing care"
+          />
+          <StatCard
+            label="Pending AI review"
+            icon={Sparkles}
+            tone="brand"
+            value={aiInsights.summary.pendingReview}
+            footer="Priority recommendations awaiting decision"
+          />
+        </div>
+      )}
 
       <Card
         title="Recent tickets"
