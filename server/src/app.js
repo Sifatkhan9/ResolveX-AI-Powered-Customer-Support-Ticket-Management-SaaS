@@ -11,6 +11,7 @@ import ticketRoutes from "./routes/ticket.routes.js";
 import agentRoutes from "./routes/agent.routes.js";
 import aiRoutes from "./routes/ai.routes.js";
 import notificationRoutes from "./routes/notification.routes.js";
+import analyticsRoutes from "./routes/analytics.routes.js";
 import { requireAuth } from "./middleware/auth.js";
 import { acceptOrgInvitation } from "./controllers/organization.controller.js";
 import { requireCsrfHeader } from "./middleware/csrf.js";
@@ -33,6 +34,7 @@ app.use("/api/tickets", ticketRoutes);
 app.use("/api/agents", agentRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/notifications", notificationRoutes);
+app.use("/api/analytics", analyticsRoutes);
 app.post("/api/invitations/accept", requireAuth, acceptOrgInvitation);
 
 // These two must be registered last.

@@ -1,7 +1,7 @@
 # ResolveX – Architecture Overview
 
 ## High-Level Stack
-- **Frontend (`client/`):** React (JS), Vite, Tailwind CSS v4 (glassmorphism design tokens in `src/index.css`), React Router, Axios, Lucide icons, `socket.io-client`.
+- **Frontend (`client/`):** React (JS), Vite, Tailwind CSS v4 (glassmorphism design tokens in `src/index.css`), React Router, Axios, Lucide icons, `socket.io-client`, `recharts`.
 - **Backend (`server/`):** Node.js, Express 5, PostgreSQL, Prisma 6 ORM, bcrypt, JWT (HS256), `cookie-parser`, `express-rate-limit`, `socket.io`, `multer`, `nodemailer`.
 
 ## Layered Backend Structure
@@ -20,3 +20,4 @@
 6. **Real-Time Messaging & Attachments:** Socket.IO authenticates via the same HTTP-only JWT cookie and authorizes `ticket:join` against PostgreSQL. Internal notes broadcast only to `ticket:<id>:staff` and are filtered out of customer queries. Uploaded files use randomized names in `server/uploads/` and are served only through authorized download endpoints.
 7. **AI Triage & Human Approval:** OpenAI-compatible requests run solely in backend services (`src/services/ai/`) with `AbortController` timeouts and rate limiting. Untrusted customer text is delimited against prompt injection, internal notes are excluded from AI prompts, structured JSON outputs are validated against org categories/enums, priority changes require explicit human Accept/Reject, and reply suggestions are editable drafts never sent automatically.
 8. **Notifications & Email:** Notifications persist in PostgreSQL first, then emit `notification:new` to the authenticated user's private `user:<id>` Socket.IO room (clients cannot subscribe to other users' rooms). Optional SMTP emails via Nodemailer respect user preferences, escape HTML, exclude internal notes, and fail safely without blocking core workflows.
+9. **Analytics & Reporting:** Aggregations run directly in PostgreSQL (`prisma.ticket.groupBy` and parameterized `$queryRaw`) scoped by verified `organizationId` and role (`ADMIN` = full org, `AGENT` = own assigned tickets, `CUSTOMER` = own submitted tickets). CSV export escapes spreadsheet formula prefixes.

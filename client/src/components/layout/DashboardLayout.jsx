@@ -12,6 +12,7 @@ const pageTitles = {
   "/tickets": "Support Tickets",
   "/categories": "Ticket Categories",
   "/notifications": "Notifications",
+  "/analytics": "Analytics & Reporting",
   "/members": "Organization Members",
   "/agents": "Agent Management",
   "/settings": "Organization Settings",

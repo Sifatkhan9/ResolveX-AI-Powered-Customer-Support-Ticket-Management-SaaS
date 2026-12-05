@@ -12,6 +12,7 @@ import TicketsPage from "./pages/TicketsPage.jsx";
 import TicketDetailPage from "./pages/TicketDetailPage.jsx";
 import CategoriesPage from "./pages/CategoriesPage.jsx";
 import NotificationsPage from "./pages/NotificationsPage.jsx";
+import AnalyticsPage from "./pages/AnalyticsPage.jsx";
 import AcceptInvitationPage from "./pages/AcceptInvitationPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
@@ -39,6 +40,7 @@ function App() {
           <Route path="/tickets" element={<TicketsPage />} />
           <Route path="/tickets/:id" element={<TicketDetailPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/analytics" element={<AnalyticsPage />} />
 
           <Route element={<ProtectedRoute allowedRoles={["CUSTOMER"]} />}>
             <Route path="/customer" element={<DashboardPage />} />

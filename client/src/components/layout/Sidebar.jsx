@@ -25,7 +25,7 @@ function getNavigationItems(dashboardPath, role) {
     ...(isAdmin ? [{ label: "Categories", to: "/categories", icon: Tag, ready: true }] : []),
     ...(isAdmin ? [{ label: "Agents", to: "/agents", icon: UserCheck, ready: true }] : []),
     ...(isStaff ? [{ label: "Members", to: "/members", icon: Users, ready: true }] : []),
-    { label: "Analytics", to: "/analytics", icon: BarChart3, ready: false },
+    { label: "Analytics", to: "/analytics", icon: BarChart3, ready: true },
     ...(isAdmin ? [{ label: "Settings", to: "/settings", icon: Settings, ready: true }] : []),
   ];
 }
@@ -141,7 +141,7 @@ function Sidebar({ isOpen, onClose }) {
         ))}
       </nav>
 
-      <p className="px-5 py-4 text-xs text-ink-400">ResolveX v1.0 · Phase 8</p>
+      <p className="px-5 py-4 text-xs text-ink-400">ResolveX v1.0 · Phase 9</p>
     </aside>
   );
 }

@@ -9,43 +9,43 @@
 - **Phase 6 (Customer-Agent Communication & Real-Time Messaging):** ✅ Complete
 - **Phase 7 (AI-Powered Ticket Intelligence):** ✅ Complete
 - **Phase 8 (Notification System – In-App, Real-Time & Email):** ✅ Complete
-- **Next Phase:** Phase 9 – Analytics (ticket metrics, resolution time, agent performance, interactive Recharts dashboards)
+- **Phase 9 (Analytics, Reporting & Business Intelligence Dashboard):** ✅ Complete
+- **Next Phase:** Phase 10 – Production Readiness (automated test suites, security hardening, Docker, CI/CD, deployment & final docs)
 
-## Database Changes (Phase 8)
-- Added `NotificationType` enum, `Notification` (`userId`, `organizationId`, `type`, `title`, `message`, `relatedTicketId`, `dedupeKey`, `isRead`, `readAt`, `createdAt`), and `NotificationPreference` (`inAppEnabled`, `emailEnabled`, `ticketReplyEmails`, `assignmentEmails`) to `server/prisma/schema.prisma`.
-- Applied migration `20261205125550_add_notifications_and_preferences`.
+## Database Changes (Phase 9)
+- None required. All analytics reuse existing indexed `Ticket`, `TicketMessage`, `TicketCategory`, and `User` columns via Prisma `groupBy` and parameterized PostgreSQL aggregate SQL queries.
 
-## Backend Services & APIs (Phase 8)
-- **Centralized Notification Service (`server/src/services/notification.service.js`):** `createNotification`, `notifyCustomer`, `notifyAssignedAgent`, `notifyOrganizationAdmins`, `dedupeKey` 60-second deduplication, PostgreSQL persistence, private Socket.IO `user:<id>` emit (`notification:new`), and non-blocking preference-aware email dispatch.
-- **Email Service (`server/src/services/email.service.js`):** Configurable SMTP via Nodemailer (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` in `.env.example`), XSS-safe HTML + plain-text templates for ticket created, agent reply, assignment, resolution, and agent invitations. Gracefully degrades if SMTP is unconfigured or fails.
-- **Endpoints (`/api/notifications/*`, authenticated & strictly scoped to `req.user.id`):**
-  - `GET /api/notifications` (paginated, filterable by `unreadOnly` and `type`)
-  - `GET /api/notifications/unread-count`
-  - `PATCH /api/notifications/:id/read`
-  - `PATCH /api/notifications/read-all`
-  - `DELETE /api/notifications/:id`
-  - `GET/PUT /api/notifications/preferences`
-- **Integrated Events:** Ticket creation, assignment/reassignment, public replies (internal notes strictly excluded from customer notifications/emails), status/resolution/reopen, priority changes, invitation acceptance, and agent deactivation.
+## Analytics Metric Definitions
+- **Resolution Rate:** `(RESOLVED + CLOSED) / total * 100` (rounded to 1 decimal; `0` when `total === 0`).
+- **Average First Response Time (minutes):** Average elapsed minutes from `Ticket.createdAt` to the earliest public (`isInternal = false`) non-customer `TicketMessage.createdAt`; `null` when no replies exist.
+- **Average Resolution Time (minutes):** Average elapsed minutes from `Ticket.createdAt` to `Ticket.resolvedAt` across resolved tickets (`resolvedAt IS NOT NULL`); `null` when no resolved tickets exist.
 
-## Frontend Components (Phase 8)
-- `client/src/context/NotificationContext.jsx` — Live Socket.IO `notification:new` listener, unread count sync, deduplication, and glassmorphism toast alerts
-- `client/src/components/layout/NotificationBell.jsx` — Navbar bell with unread badge, dropdown preview, mark-read, and ticket navigation
-- `client/src/pages/NotificationsPage.jsx` — Notification Center (`/notifications`) with All/Unread/Read tabs, type filter, mark-all-read, delete, pagination, and Notification Preferences toggles
+## APIs Implemented (Phase 9)
+All endpoints under `/api/analytics` require `requireAuth` + `requireOrg` and support query params `range` (`today`, `7d`, `30d`, `90d`, `all`, `custom` with `from` & `to`), `status`, `priority`, `categoryId`, and `assignedAgentId` (`ADMIN` only):
+- `GET /api/analytics/overview` — Role-scoped KPIs
+- `GET /api/analytics/tickets-over-time` — Daily created vs resolved time series
+- `GET /api/analytics/tickets-by-status` — Status breakdown
+- `GET /api/analytics/tickets-by-priority` — Priority breakdown
+- `GET /api/analytics/tickets-by-category` — Category breakdown
+- `GET /api/analytics/agent-performance` (`ADMIN`, `AGENT`) — Per-agent assigned/open/in-progress/resolved + response/resolution averages
+- `GET /api/analytics/resolution-times` (`ADMIN`, `AGENT`) — Average resolution time by priority
+- `GET /api/analytics/export` (`ADMIN`, `AGENT`) — Formula-injection-safe CSV export
+
+## Frontend Changes (Phase 9)
+- Installed `recharts` and built `client/src/pages/AnalyticsPage.jsx` (`/analytics`) with dynamic filter bar, KPI cards, LineChart, Donut PieChart, BarCharts, Agent Performance table, and CSV export.
+- Enabled Analytics in `Sidebar.jsx`, `App.jsx`, and `DashboardLayout.jsx`.
 
 ## Tests Executed & Results
-All 16 Phase 8 tests passed against live Express + Socket.IO + PostgreSQL (with mocked email transport):
-1 & 4. Ticket creation notifies customer & org admins — PASS
-2. Agent public reply notifies & emails customer — PASS
-3, 9 & 10. Assignment notifies agent via DB + private Socket.IO room + email; unauthorized user receives nothing — PASS
-5, 6 & 7. Unread count, mark single read, and mark all read — PASS
-8. Ownership protection: another user blocked from reading/marking/deleting (`404`) — PASS
-11. Notifications remain persisted & readable via REST after socket disconnect — PASS
-12. HTML & text email templates generated with HTML escaping — PASS
-13. Missing SMTP config handled safely — PASS
-14. SMTP delivery error never breaks ticket creation — PASS
-15. Duplicate notifications prevented via `dedupeKey` — PASS
-16. Internal notes never notify or email customers — PASS
+All 8 Phase 9 test groups passed against live Express + PostgreSQL:
+1. Empty dataset returns `0` totals, `0` resolutionRate, and `null` time averages — PASS
+2. Overview KPIs, 30d window, exact `avgFirstResponseMinutes` (30m, internal notes ignored) & `avgResolutionMinutes` (60m) — PASS
+3. Date-range filtering (`90d` vs `30d`) & invalid custom range rejected (`400`) — PASS
+4. Status & priority filters — PASS
+5. All breakdown endpoints (`over-time`, `status`, `priority`, `category`, `resolution-times`, `agent-performance`) & CSV export — PASS
+6. Agent scoped to own assigned tickets & blocked from filtering by another agent (`403`) — PASS
+7. Customer scoped to own tickets & blocked from staff analytics/export (`403`) — PASS
+8. Cross-organization isolation (`0` leaked tickets, spoofed `X-Organization-Id` rejected `403`) — PASS
 - Frontend `npm run build`: PASS
 
 ## Known Limitations
-- Outbound SMTP email delivery requires setting `SMTP_HOST`, `SMTP_USER`, and `SMTP_PASS` in `server/.env`; in-app and real-time notifications work fully without SMTP.
+- Recharts increases the single client bundle chunk size (~962 kB minified); code-splitting (`React.lazy`) can be added in Phase 10.
