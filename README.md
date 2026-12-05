@@ -13,9 +13,19 @@
 
 **Production-grade multi-tenant helpdesk SaaS** engineered with strict tenant isolation, real-time customer–agent messaging, human-in-the-loop AI triage, SQL-backed BI analytics, and subscription quota & billing enforcement.
 
-[Architecture](#-system-architecture) • [Core Features](#-core-features) • [Security](#-security--engineering-highlights) • [API Overview](#-api-overview) • [Quick Start](#-quick-start)
+[Product Preview](#-product-preview) • [Architecture](#-system-architecture) • [Core Features](#-core-features) • [Security](#-security--engineering-highlights) • [API Overview](#-api-overview) • [Quick Start](#-quick-start)
 
 </div>
+
+---
+
+## Product Preview
+
+> **Watch the 20-second ResolveX overview video:** [Play `assets/resolvex-promo.mp4`](./assets/resolvex-promo.mp4) *(concept promo highlighting multi-tenant ticketing, AI triage, real-time collaboration, and analytics)*
+
+<video src="https://raw.githubusercontent.com/Sifatkhan9/ResolveX-AI-Powered-Customer-Support-Ticket-Management-SaaS/main/assets/resolvex-promo.mp4" controls="controls" muted="muted" width="100%">
+  Your browser does not support embedded videos. Watch the video directly here: <a href="./assets/resolvex-promo.mp4">assets/resolvex-promo.mp4</a>.
+</video>
 
 ---
 
