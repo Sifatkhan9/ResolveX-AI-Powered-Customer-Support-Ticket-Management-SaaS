@@ -293,18 +293,32 @@ function TicketDetailPage() {
 
                 {isAdmin && (
                   <div>
-                    <label htmlFor="detail-assign" className="mb-1.5 block text-xs font-medium text-ink-600">
-                      Assigned agent
-                    </label>
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <label htmlFor="detail-assign" className="text-xs font-medium text-ink-600">
+                        Assigned agent
+                      </label>
+                      {ticket.assignedAgentId && (
+                        <button
+                          type="button"
+                          disabled={isUpdating}
+                          onClick={() => runUpdate(() => api.patch(`/tickets/${ticket.id}/unassign`))}
+                          className="text-xs font-medium text-rose-600 hover:underline disabled:opacity-50"
+                        >
+                          Unassign
+                        </button>
+                      )}
+                    </div>
                     <select
                       id="detail-assign"
                       disabled={isUpdating}
                       value={ticket.assignedAgentId || ""}
                       onChange={(e) =>
                         runUpdate(() =>
-                          api.patch(`/tickets/${ticket.id}/assign`, {
-                            assignedAgentId: e.target.value || null,
-                          })
+                          e.target.value
+                            ? api.patch(`/tickets/${ticket.id}/assign`, {
+                                assignedAgentId: e.target.value,
+                              })
+                            : api.patch(`/tickets/${ticket.id}/unassign`)
                         )
                       }
                       className="h-9 w-full rounded-lg border border-slate-200 bg-white/80 px-3 text-sm text-ink-900 outline-none focus:border-brand-500"

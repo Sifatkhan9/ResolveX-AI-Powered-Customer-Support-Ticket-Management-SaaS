@@ -8,6 +8,9 @@ import userRoutes from "./routes/user.routes.js";
 import organizationRoutes from "./routes/organization.routes.js";
 import categoryRoutes from "./routes/category.routes.js";
 import ticketRoutes from "./routes/ticket.routes.js";
+import agentRoutes from "./routes/agent.routes.js";
+import { requireAuth } from "./middleware/auth.js";
+import { acceptOrgInvitation } from "./controllers/organization.controller.js";
 import { requireCsrfHeader } from "./middleware/csrf.js";
 import { notFound, errorHandler } from "./middleware/errorHandler.js";
 
@@ -25,6 +28,8 @@ app.use("/api/users", userRoutes);
 app.use("/api/organizations", organizationRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/tickets", ticketRoutes);
+app.use("/api/agents", agentRoutes);
+app.post("/api/invitations/accept", requireAuth, acceptOrgInvitation);
 
 // These two must be registered last.
 app.use(notFound);

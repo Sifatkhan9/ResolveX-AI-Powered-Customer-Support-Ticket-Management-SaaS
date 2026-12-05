@@ -80,6 +80,11 @@ export async function patchTicketAssign(req, res) {
   res.json({ ticket });
 }
 
+export async function patchTicketUnassign(req, res) {
+  const ticket = await assignTicket(req.organization.id, req.params.id, req.user, null);
+  res.json({ ticket });
+}
+
 export async function getTicketActivity(req, res) {
   const activities = await listTicketActivity(
     req.organization.id,

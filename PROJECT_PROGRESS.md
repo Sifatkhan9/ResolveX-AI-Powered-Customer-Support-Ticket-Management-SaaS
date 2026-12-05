@@ -5,51 +5,55 @@
 - **Phase 2 (Authentication & Authorization):** ✅ Complete
 - **Phase 3 (Organization Management & Multi-Tenant Architecture):** ✅ Complete
 - **Phase 4 (Complete Ticket Management System):** ✅ Complete
-- **Next Phase:** Phase 5 – Agent Management (agent workloads, dedicated agent dashboard, advanced assignment)
+- **Phase 5 (Agent Management & Ticket Assignment System):** ✅ Complete
+- **Next Phase:** Phase 6 – Communication (ticket replies, internal agent notes, file attachments, Socket.IO real-time messaging)
 
-## Database Changes (Phase 4)
-- Added `TicketCategory`, `Ticket`, and `TicketActivity` models plus `TicketPriority` (`LOW`, `MEDIUM`, `HIGH`, `CRITICAL`), `TicketStatus` (`OPEN`, `IN_PROGRESS`, `WAITING_FOR_CUSTOMER`, `RESOLVED`, `CLOSED`), and `TicketActivityAction` enums in `server/prisma/schema.prisma`.
-- Added atomic `ticketCounter` on `Organization` for per-organization sequential `TKT-0001` ticket numbers with `@@unique([organizationId, ticketNumber])` and indexes on `(organizationId, status/priority/customerId/assignedAgentId/createdAt)`.
-- Applied migration `20261205122634_add_tickets_categories_activities`.
+## Database Changes (Phase 5)
+- Upgraded `Invitation` in `server/prisma/schema.prisma`: renamed `token` -> `tokenHash` (SHA-256 hashed tokens only; never stored in plaintext) and added `acceptedAt` and `revokedAt` audit timestamps.
+- Applied lossless migration `20261205123500_hash_invitation_tokens`.
 
-## APIs Implemented (Phase 4)
-- **Tickets (`/api/tickets`):**
-  - `POST /api/tickets` — Create ticket (server sets `customerId`, `organizationId`, `status: OPEN`, sequential `ticketNumber`, and `CREATED` activity)
-  - `GET /api/tickets` — Role-scoped list with search (`ticketNumber` / `subject`), filters (`status`, `priority`, `categoryId`, `assignedAgentId`, `createdFrom`, `createdTo`), sorting, and pagination metadata
-  - `GET /api/tickets/:id` — Ticket detail with strict org + role access check
-  - `PATCH /api/tickets/:id` — Update subject/description/category (records `UPDATED` / `CATEGORY_CHANGED`)
-  - `PATCH /api/tickets/:id/status` — Controlled lifecycle transition with validation & `resolvedAt` tracking
-  - `PATCH /api/tickets/:id/priority` — Priority update (`ADMIN`, `AGENT`)
-  - `PATCH /api/tickets/:id/assign` — Agent assignment (`ADMIN` only, verifies target is active org `AGENT`/`ADMIN`)
-  - `GET /api/tickets/:id/activity` — Ticket audit history timeline
-- **Categories (`/api/categories`):** `GET /`, `POST /`, `PATCH /:id`, `DELETE /:id` (writes `ADMIN` only, org-scoped)
+## APIs Implemented / Upgraded (Phase 5)
+- **Agent Management (`/api/organizations/current/agents`, `ADMIN` only):**
+  - `GET /api/organizations/current/agents` — Lists org agents with search/status filters, live DB workload counts (`totalAssigned`, `open`, `inProgress`, `waitingForCustomer`, `resolved`, `active`, `workloadLevel`), and org summary metrics
+  - `GET /api/organizations/current/agents/:agentId` — Agent detail view with workload breakdown and assigned tickets
+  - `PATCH /api/organizations/current/agents/:agentId/status` — Activate or suspend agent membership (`ACTIVE` / `SUSPENDED`)
+  - `DELETE /api/organizations/current/agents/:agentId` — Removes agent from org and unassigns their active tickets in a transaction
+- **Invitations:**
+  - `POST /api/organizations/current/invitations` — Validates email/role, checks existing member/pending invite, stores SHA-256 `tokenHash`, returns one-time `devToken`/`devInviteLink` only when `NODE_ENV !== "production"`
+  - `GET /api/organizations/current/invitations` — Lists org invitations (never exposes `tokenHash`)
+  - `POST /api/organizations/current/invitations/:invitationId/revoke` — Revokes pending invitation and sets `revokedAt`
+  - `POST /api/invitations/accept` — Hashes incoming token, validates expiry/status/email, creates membership and sets `acceptedAt` in a transaction
+- **Ticket Assignment & Agent Self-Service:**
+  - `PATCH /api/tickets/:id/assign` — Assigns/reassigns ticket to an active org agent/admin and records `ASSIGNED` activity
+  - `PATCH /api/tickets/:id/unassign` — Unassigns ticket and records `ASSIGNED` activity
+  - `GET /api/agents/me/tickets` — Logged-in agent's assigned tickets (or `?queue=unassigned`) with search, filters, and pagination
+  - `GET /api/agents/me/workload` — Live DB workload breakdown and configurable threshold indicator (`LOW` < 5, `MEDIUM` 5–10, `HIGH` > 10 active tickets)
 
-## Frontend Pages Completed (Phase 4)
-- `client/src/pages/TicketsPage.jsx` — Role-aware ticket queue (Customer / Agent / Admin) with search, status/priority/category/assignment filters, pagination, and Create Ticket modal
-- `client/src/pages/TicketDetailPage.jsx` — Full ticket metadata, role-gated status/priority/category/assignment controls, and activity timeline
-- `client/src/pages/CategoriesPage.jsx` — Admin category management
-- Updated `DashboardPage.jsx` to render live recent tickets from `GET /api/tickets?limit=5`
-
-## Security & Ticket Workflow
-- All queries are scoped by `req.organization.id` from verified `Membership`.
-- Customers only see/open their own tickets and can only reopen/close a `RESOLVED` ticket.
-- Agents see assigned + unassigned tickets in their org and cannot access tickets assigned to other agents or reassign tickets.
-- Admins manage all tickets, assignments, and categories strictly within their own organization.
-- Lifecycle transitions are validated against `ALLOWED_STATUS_TRANSITIONS` on the backend.
+## Frontend Pages (Phase 5)
+- Upgraded `client/src/pages/AgentsPage.jsx` with summary `StatCard`s, search/status filters, workload badges, Agent Detail modal, Invite Agent modal (one-time dev link copy), and invitation revocation
+- Created `client/src/pages/AgentDashboardPage.jsx` (`/agent`) with live workload cards and Assigned / Unassigned ticket queue tabs
+- Enhanced `client/src/pages/TicketDetailPage.jsx` with explicit Unassign action alongside agent assignment dropdown
 
 ## Tests Executed & Results
-All 18 Phase 4 test scenarios passed against live Express + PostgreSQL:
-1–2. Customer ticket creation, `TKT-0001` generation, forged `customerId`/`organizationId` ignored — PASS
-3–5. Customer sees only own tickets, opens own (`200`), blocked from another customer's (`403`) — PASS
-6–7. Agent opens assigned ticket (`200`), blocked from another agent's assigned ticket (`403`) — PASS
-8–10. Admin lists all org tickets & assigns agent (`200`), unauthorized assignment rejected (`403`) — PASS
-11–12. Valid status transitions (`OPEN -> IN_PROGRESS -> RESOLVED` with `resolvedAt`) & invalid jump rejected (`400`) — PASS
-13. Priority update works for Agent (`200`) & blocked for Customer (`403`) — PASS
-14–16. Search by `ticketNumber`, combined filters, and pagination metadata — PASS
-17. Ticket activity log records `CREATED`, `ASSIGNED`, `STATUS_CHANGED`, `PRIORITY_CHANGED` — PASS
-18. Cross-organization isolation (`404` on Org B querying Org A ticket/activity, `403` on spoofed header) — PASS
+All 17 Phase 5 test scenarios passed against live Express + PostgreSQL:
+1. Admin views organization agents & summary (`200`) — PASS
+2. Admin invites agent & token is SHA-256 hashed in DB (`201`) — PASS
+3. Invalid email rejected (`400`) — PASS
+4. Duplicate pending invitation rejected (`409`) — PASS
+5. Existing org member cannot be re-invited (`409`) — PASS
+6. Valid invitation accepted via `POST /api/invitations/accept` (`200`) — PASS
+7. Expired invitation rejected (`410`) — PASS
+8. Reused invitation token rejected (`409`) — PASS
+9. Revoked invitation rejected (`410`) — PASS
+10. Admin assigns ticket to active agent (`200`) — PASS
+11. Admin reassigns & unassigns ticket (`200`) — PASS
+12. Suspended/inactive agent blocked from receiving assignment (`400`) — PASS
+13. Agent views assigned tickets via `GET /api/agents/me/tickets` (`200`) — PASS
+14. Agent blocked from another organization's tickets (`404`/`403`) — PASS
+15. Customer blocked from assigning tickets (`403`) — PASS
+16. Workload stats (`totalAssigned`, `open`, `inProgress`, `active`, `workloadLevel`) match DB — PASS
+17. Unauthorized users blocked from managing agents (`403`) — PASS
 - Frontend `npm run build`: PASS
 
 ## Known Limitations
-- Ticket conversations, replies, internal notes, and file attachments are intentionally separated for Phase 6.
-- Agent workload balancing and dedicated agent metrics arrive in Phase 5.
+- Outbound invitation emails require an SMTP/email provider (scheduled for Phase 8); development mode returns a one-time invite link instead and production never exposes raw tokens.

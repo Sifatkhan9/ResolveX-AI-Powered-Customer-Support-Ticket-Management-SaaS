@@ -88,11 +88,20 @@ export async function removeMember(req, res) {
 
 export async function sendInvitation(req, res) {
   const input = validateInvitationInput(req.body ?? {});
-  const invitation = await createInvitation(req.organization.id, req.user.id, input);
+  const { invitation, rawToken, userExists } = await createInvitation(
+    req.organization.id,
+    req.user.id,
+    input
+  );
 
   res.status(201).json({
     invitation,
-    inviteLink: `/invitations/accept?token=${invitation.token}`,
+    userExists,
+    // Safe dev-mode flow: never expose raw invitation tokens in production responses.
+    ...(!env.isProduction && {
+      devToken: rawToken,
+      devInviteLink: `/invitations/accept?token=${rawToken}`,
+    }),
     emailDelivery: {
       sent: false,
       reason: "Email delivery is not configured yet (scheduled for Phase 8).",

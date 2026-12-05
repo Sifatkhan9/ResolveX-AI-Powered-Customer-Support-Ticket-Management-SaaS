@@ -10,6 +10,24 @@ const safeUserSelect = {
   email: true,
 };
 
+const safeInvitationSelect = {
+  id: true,
+  organizationId: true,
+  email: true,
+  role: true,
+  status: true,
+  expiresAt: true,
+  acceptedAt: true,
+  revokedAt: true,
+  createdAt: true,
+  updatedAt: true,
+  invitedBy: { select: safeUserSelect },
+};
+
+function hashInvitationToken(rawToken) {
+  return crypto.createHash("sha256").update(rawToken).digest("hex");
+}
+
 export async function createOrganizationWithAdmin(userId, data) {
   const existing = await prisma.organization.findUnique({ where: { slug: data.slug } });
   if (existing) {
@@ -153,32 +171,40 @@ export async function createInvitation(organizationId, invitedById, { email, rol
   }
 
   const existingInvite = await prisma.invitation.findFirst({
-    where: { organizationId, email, status: "PENDING" },
+    where: { organizationId, email, status: "PENDING", expiresAt: { gt: new Date() } },
   });
   if (existingInvite) {
     throw new HttpError(409, "A pending invitation already exists for this email");
   }
 
-  const token = crypto.randomBytes(24).toString("hex");
+  const existingUser = await prisma.user.findUnique({
+    where: { email },
+    select: { id: true },
+  });
+
+  const rawToken = crypto.randomBytes(24).toString("hex");
+  const tokenHash = hashInvitationToken(rawToken);
   const expiresAt = new Date(Date.now() + INVITATION_TTL_DAYS * 24 * 60 * 60 * 1000);
 
-  return prisma.invitation.create({
+  const invitation = await prisma.invitation.create({
     data: {
       organizationId,
       invitedById,
       email,
       role,
-      token,
+      tokenHash,
       expiresAt,
     },
-    include: { invitedBy: { select: safeUserSelect } },
+    select: safeInvitationSelect,
   });
+
+  return { invitation, rawToken, userExists: Boolean(existingUser) };
 }
 
 export async function listInvitations(organizationId) {
   return prisma.invitation.findMany({
     where: { organizationId },
-    include: { invitedBy: { select: safeUserSelect } },
+    select: safeInvitationSelect,
     orderBy: { createdAt: "desc" },
   });
 }
@@ -197,7 +223,8 @@ export async function revokeInvitation(organizationId, invitationId) {
 
   return prisma.invitation.update({
     where: { id: invitation.id },
-    data: { status: "REVOKED" },
+    data: { status: "REVOKED", revokedAt: new Date() },
+    select: safeInvitationSelect,
   });
 }
 
@@ -206,13 +233,20 @@ export async function acceptInvitation(user, token) {
     throw new HttpError(400, "Invitation token is required");
   }
 
+  const tokenHash = hashInvitationToken(token.trim());
   const invitation = await prisma.invitation.findUnique({
-    where: { token: token.trim() },
+    where: { tokenHash },
     include: { organization: true },
   });
 
-  if (!invitation || invitation.status !== "PENDING") {
-    throw new HttpError(404, "Invitation is invalid or has already been used");
+  if (!invitation) {
+    throw new HttpError(404, "Invitation is invalid");
+  }
+  if (invitation.status === "REVOKED") {
+    throw new HttpError(410, "This invitation has been revoked");
+  }
+  if (invitation.status === "ACCEPTED") {
+    throw new HttpError(409, "This invitation has already been used");
   }
   if (invitation.expiresAt < new Date()) {
     throw new HttpError(410, "This invitation has expired");
@@ -247,7 +281,7 @@ export async function acceptInvitation(user, token) {
 
     await tx.invitation.update({
       where: { id: invitation.id },
-      data: { status: "ACCEPTED" },
+      data: { status: "ACCEPTED", acceptedAt: new Date() },
     });
 
     return { organization: invitation.organization, membership };

@@ -114,7 +114,7 @@ export function AuthProvider({ children }) {
   }
 
   async function acceptInvitation(token) {
-    const response = await api.post("/organizations/invitations/accept", { token });
+    const response = await api.post("/invitations/accept", { token });
     await loadOrganizations();
     return response.data;
   }

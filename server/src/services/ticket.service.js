@@ -305,6 +305,7 @@ export async function updateTicketPriority(organizationId, ticketId, user, membe
 export async function assignTicket(organizationId, ticketId, user, assignedAgentId) {
   const ticket = await prisma.ticket.findFirst({
     where: { id: ticketId, organizationId },
+    include: { assignedAgent: { select: { name: true } } },
   });
 
   if (!ticket) {
@@ -335,6 +336,15 @@ export async function assignTicket(organizationId, ticketId, user, assignedAgent
     agentName = agentMembership.user.name;
   }
 
+  let details = "Ticket unassigned";
+  if (targetAgentId) {
+    details = ticket.assignedAgent?.name
+      ? `Reassigned from ${ticket.assignedAgent.name} to ${agentName}`
+      : `Assigned to ${agentName}`;
+  } else if (ticket.assignedAgent?.name) {
+    details = `Unassigned from ${ticket.assignedAgent.name}`;
+  }
+
   return prisma.$transaction(async (tx) => {
     const updated = await tx.ticket.update({
       where: { id: ticket.id },
@@ -348,7 +358,7 @@ export async function assignTicket(organizationId, ticketId, user, assignedAgent
         organizationId,
         actorId: user.id,
         action: "ASSIGNED",
-        details: targetAgentId ? `Assigned to ${agentName}` : "Ticket unassigned",
+        details,
       },
     });
 

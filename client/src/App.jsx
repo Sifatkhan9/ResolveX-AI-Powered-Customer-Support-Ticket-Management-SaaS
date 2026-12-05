@@ -7,6 +7,7 @@ import OnboardingPage from "./pages/OnboardingPage.jsx";
 import OrgSettingsPage from "./pages/OrgSettingsPage.jsx";
 import MembersPage from "./pages/MembersPage.jsx";
 import AgentsPage from "./pages/AgentsPage.jsx";
+import AgentDashboardPage from "./pages/AgentDashboardPage.jsx";
 import TicketsPage from "./pages/TicketsPage.jsx";
 import TicketDetailPage from "./pages/TicketDetailPage.jsx";
 import CategoriesPage from "./pages/CategoriesPage.jsx";
@@ -41,7 +42,7 @@ function App() {
             <Route path="/customer" element={<DashboardPage />} />
           </Route>
           <Route element={<ProtectedRoute allowedRoles={["AGENT"]} />}>
-            <Route path="/agent" element={<DashboardPage />} />
+            <Route path="/agent" element={<AgentDashboardPage />} />
           </Route>
           <Route element={<ProtectedRoute allowedRoles={["ADMIN"]} />}>
             <Route path="/admin" element={<DashboardPage />} />

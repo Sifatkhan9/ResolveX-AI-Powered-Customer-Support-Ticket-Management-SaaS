@@ -9,6 +9,7 @@ import {
   patchTicketStatus,
   patchTicketPriority,
   patchTicketAssign,
+  patchTicketUnassign,
   getTicketActivity,
 } from "../controllers/ticket.controller.js";
 
@@ -23,6 +24,7 @@ router.patch("/:id", patchTicket);
 router.patch("/:id/status", patchTicketStatus);
 router.patch("/:id/priority", requireOrgRole("ADMIN", "AGENT"), patchTicketPriority);
 router.patch("/:id/assign", requireOrgRole("ADMIN"), patchTicketAssign);
+router.patch("/:id/unassign", requireOrgRole("ADMIN"), patchTicketUnassign);
 router.get("/:id/activity", getTicketActivity);
 
 export default router;

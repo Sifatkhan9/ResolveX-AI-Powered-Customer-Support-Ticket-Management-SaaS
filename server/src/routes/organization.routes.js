@@ -15,6 +15,12 @@ import {
   cancelInvitation,
   acceptOrgInvitation,
 } from "../controllers/organization.controller.js";
+import {
+  getOrgAgents,
+  getOrgAgent,
+  patchOrgAgentStatus,
+  deleteOrgAgent,
+} from "../controllers/agent.controller.js";
 
 const router = Router();
 
@@ -34,8 +40,19 @@ router.get("/current/members", requireOrg, requireOrgRole("ADMIN", "AGENT"), get
 router.patch("/current/members/:memberId", requireOrg, requireOrgRole("ADMIN"), updateMember);
 router.delete("/current/members/:memberId", requireOrg, requireOrgRole("ADMIN"), removeMember);
 
+router.get("/current/agents", requireOrg, requireOrgRole("ADMIN"), getOrgAgents);
+router.get("/current/agents/:agentId", requireOrg, requireOrgRole("ADMIN"), getOrgAgent);
+router.patch("/current/agents/:agentId/status", requireOrg, requireOrgRole("ADMIN"), patchOrgAgentStatus);
+router.delete("/current/agents/:agentId", requireOrg, requireOrgRole("ADMIN"), deleteOrgAgent);
+
 router.get("/current/invitations", requireOrg, requireOrgRole("ADMIN"), getInvitations);
 router.post("/current/invitations", requireOrg, requireOrgRole("ADMIN"), sendInvitation);
+router.post(
+  "/current/invitations/:invitationId/revoke",
+  requireOrg,
+  requireOrgRole("ADMIN"),
+  cancelInvitation
+);
 router.delete(
   "/current/invitations/:invitationId",
   requireOrg,
