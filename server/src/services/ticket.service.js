@@ -8,6 +8,7 @@ import {
   notifyAssignedAgent,
   notifyOrganizationAdmins,
 } from "./notification.service.js";
+import { assertCanCreateTicket } from "./subscription.service.js";
 
 const safeUserSelect = { id: true, name: true, email: true };
 
@@ -51,6 +52,7 @@ async function validateOrgCategory(organizationId, categoryId) {
 }
 
 export async function createTicket(organizationId, user, input) {
+  await assertCanCreateTicket(organizationId);
   const category = await validateOrgCategory(organizationId, input.categoryId);
 
   const ticket = await prisma.$transaction(async (tx) => {

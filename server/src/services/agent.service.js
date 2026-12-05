@@ -2,6 +2,7 @@ import prisma from "../lib/prisma.js";
 import HttpError from "../utils/httpError.js";
 import { WORKLOAD_THRESHOLDS, getWorkloadLevel } from "../config/workload.js";
 import { notifyOrganizationAdmins } from "./notification.service.js";
+import { assertCanAddAgent } from "./subscription.service.js";
 
 const safeUserSelect = { id: true, name: true, email: true, createdAt: true };
 
@@ -162,6 +163,10 @@ export async function updateAgentStatus(organizationId, agentId, status) {
   }
 
   const membership = await findOrgAgentMembership(organizationId, agentId);
+
+  if (status === "ACTIVE" && membership.status !== "ACTIVE") {
+    await assertCanAddAgent(organizationId);
+  }
 
   const updated = await prisma.membership.update({
     where: { id: membership.id },

@@ -11,6 +11,8 @@ const SAFE_METHODS = ["GET", "HEAD", "OPTIONS"];
 */
 export function requireCsrfHeader(req, res, next) {
   if (SAFE_METHODS.includes(req.method)) return next();
+  // Payment webhooks are server-to-server and authenticated by HMAC-SHA256 signature.
+  if (req.originalUrl === "/api/subscriptions/webhook") return next();
 
   if (req.get("X-Requested-With") !== "XMLHttpRequest") {
     throw new HttpError(403, "Missing or invalid CSRF header");

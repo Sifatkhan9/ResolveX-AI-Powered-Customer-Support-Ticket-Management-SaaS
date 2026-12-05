@@ -10,42 +10,49 @@
 - **Phase 7 (AI-Powered Ticket Intelligence):** ✅ Complete
 - **Phase 8 (Notification System – In-App, Real-Time & Email):** ✅ Complete
 - **Phase 9 (Analytics, Reporting & Business Intelligence Dashboard):** ✅ Complete
-- **Next Phase:** Phase 10 – Production Readiness (automated test suites, security hardening, Docker, CI/CD, deployment & final docs)
+- **Phase 10 (SaaS Subscription, Plans & Billing Management):** ✅ Complete
+- **Next Phase:** Phase 11 (Production Readiness / Deployment — awaiting approval)
 
-## Database Changes (Phase 9)
-- None required. All analytics reuse existing indexed `Ticket`, `TicketMessage`, `TicketCategory`, and `User` columns via Prisma `groupBy` and parameterized PostgreSQL aggregate SQL queries.
+## Database Changes (Phase 10)
+- Added `SubscriptionPlan`, `Subscription`, `Payment`, and `UsageRecord` models plus `BillingInterval`, `SubscriptionStatus`, `PaymentStatus`, and `UsageMetric` enums to `server/prisma/schema.prisma`.
+- Enforced unique `SubscriptionPlan.code`, unique `Subscription.organizationId`, unique `Payment.providerReference` (idempotency), and `@@unique([organizationId, metric, periodStart])` on `UsageRecord`.
+- Applied migration `20261205131203_add_subscriptions_plans_billing`.
 
-## Analytics Metric Definitions
-- **Resolution Rate:** `(RESOLVED + CLOSED) / total * 100` (rounded to 1 decimal; `0` when `total === 0`).
-- **Average First Response Time (minutes):** Average elapsed minutes from `Ticket.createdAt` to the earliest public (`isInternal = false`) non-customer `TicketMessage.createdAt`; `null` when no replies exist.
-- **Average Resolution Time (minutes):** Average elapsed minutes from `Ticket.createdAt` to `Ticket.resolvedAt` across resolved tickets (`resolvedAt IS NOT NULL`); `null` when no resolved tickets exist.
+## Plan Limits & Centralized Config (`server/src/config/plans.js`)
+- **FREE ($0/mo):** 2 active agents, 100 tickets/month, 25 AI analyses/month
+- **PRO ($49/mo):** 10 active agents, 2,000 tickets/month, 1,000 AI analyses/month
+- **BUSINESS ($149/mo):** 50 active agents, 10,000 tickets/month, 10,000 AI analyses/month
 
-## APIs Implemented (Phase 9)
-All endpoints under `/api/analytics` require `requireAuth` + `requireOrg` and support query params `range` (`today`, `7d`, `30d`, `90d`, `all`, `custom` with `from` & `to`), `status`, `priority`, `categoryId`, and `assignedAgentId` (`ADMIN` only):
-- `GET /api/analytics/overview` — Role-scoped KPIs
-- `GET /api/analytics/tickets-over-time` — Daily created vs resolved time series
-- `GET /api/analytics/tickets-by-status` — Status breakdown
-- `GET /api/analytics/tickets-by-priority` — Priority breakdown
-- `GET /api/analytics/tickets-by-category` — Category breakdown
-- `GET /api/analytics/agent-performance` (`ADMIN`, `AGENT`) — Per-agent assigned/open/in-progress/resolved + response/resolution averages
-- `GET /api/analytics/resolution-times` (`ADMIN`, `AGENT`) — Average resolution time by priority
-- `GET /api/analytics/export` (`ADMIN`, `AGENT`) — Formula-injection-safe CSV export
+## APIs Implemented (Phase 10)
+- `GET /api/subscriptions/plans` — Lists active plans & payment mode
+- `GET /api/subscriptions/current` — Current org subscription (auto-provisions FREE; auto-marks expired paid plans `EXPIRED`)
+- `GET /api/subscriptions/usage` — Live usage (`activeAgents`, `ticketsThisMonth`, `aiAnalysesThisMonth`), limits, remaining quotas, and features
+- `POST /api/subscriptions/upgrade` (`ADMIN` only) — Plan upgrade/downgrade using DB prices only
+- `POST /api/subscriptions/cancel` (`ADMIN` only) — Cancels paid subscription
+- `GET /api/subscriptions/history` (`ADMIN` only) — Organization-scoped payment history
+- `POST /api/subscriptions/webhook` — HMAC-SHA256 verified, idempotent payment webhook handler
 
-## Frontend Changes (Phase 9)
-- Installed `recharts` and built `client/src/pages/AnalyticsPage.jsx` (`/analytics`) with dynamic filter bar, KPI cards, LineChart, Donut PieChart, BarCharts, Agent Performance table, and CSV export.
-- Enabled Analytics in `Sidebar.jsx`, `App.jsx`, and `DashboardLayout.jsx`.
+## Backend Enforcement & Frontend UI
+- `assertCanAddAgent` enforced on agent invitations, invitation acceptance, member role promotion, and agent reactivation.
+- `assertCanCreateTicket` enforced on `POST /api/tickets`.
+- Built glassmorphism `client/src/pages/BillingPage.jsx` (`/billing`, `ADMIN` only) with Subscription Dashboard, Usage Progress Bars, Pricing/Plan Comparison cards, and Billing History table.
 
 ## Tests Executed & Results
-All 8 Phase 9 test groups passed against live Express + PostgreSQL:
-1. Empty dataset returns `0` totals, `0` resolutionRate, and `null` time averages — PASS
-2. Overview KPIs, 30d window, exact `avgFirstResponseMinutes` (30m, internal notes ignored) & `avgResolutionMinutes` (60m) — PASS
-3. Date-range filtering (`90d` vs `30d`) & invalid custom range rejected (`400`) — PASS
-4. Status & priority filters — PASS
-5. All breakdown endpoints (`over-time`, `status`, `priority`, `category`, `resolution-times`, `agent-performance`) & CSV export — PASS
-6. Agent scoped to own assigned tickets & blocked from filtering by another agent (`403`) — PASS
-7. Customer scoped to own tickets & blocked from staff analytics/export (`403`) — PASS
-8. Cross-organization isolation (`0` leaked tickets, spoofed `X-Organization-Id` rejected `403`) — PASS
+All 14 Phase 10 scenarios passed against live Express + PostgreSQL:
+1 & 2. New organization auto-receives FREE plan & retrievable — PASS
+3. Plans listed (`FREE`, `PRO`, `BUSINESS`) — PASS
+4. Admin upgrades to PRO & higher agent limit unlocked — PASS
+5. Non-admins blocked from plan changes & billing history (`403`) — PASS
+6. Agent limit enforced on FREE plan (`2/2` blocked `403`) — PASS
+7. Monthly ticket limit enforced (`403`) — PASS
+8. Usage calculations accurate — PASS
+9. Expired paid subscription marked `EXPIRED` & falls back to FREE limits — PASS
+10. Cancellation sets `CANCELED` — PASS
+11 & 12. Invalid webhook rejected (`401`), signed webhook processed, duplicate webhook idempotent — PASS
+13. Failed payment records `FAILED` payment & does NOT activate paid plan (`402`) — PASS
+14. Cross-organization billing isolation (`0` leaked, spoofed header `403`) — PASS
 - Frontend `npm run build`: PASS
 
 ## Known Limitations
-- Recharts increases the single client bundle chunk size (~962 kB minified); code-splitting (`React.lazy`) can be added in Phase 10.
+- **Development-mode payments:** Without `STRIPE_SECRET_KEY`, paid upgrades use `DEV_SIMULATED` mode (`isSimulated: true`) and never claim a real card charge.
+- **Platform Owner role:** ResolveX currently has organization-level `ADMIN`, `AGENT`, and `CUSTOMER` roles only; platform-wide owner controls are intentionally not exposed to org admins and remain a separate future addition.

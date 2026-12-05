@@ -13,6 +13,7 @@ import TicketDetailPage from "./pages/TicketDetailPage.jsx";
 import CategoriesPage from "./pages/CategoriesPage.jsx";
 import NotificationsPage from "./pages/NotificationsPage.jsx";
 import AnalyticsPage from "./pages/AnalyticsPage.jsx";
+import BillingPage from "./pages/BillingPage.jsx";
 import AcceptInvitationPage from "./pages/AcceptInvitationPage.jsx";
 import LoginPage from "./pages/LoginPage.jsx";
 import RegisterPage from "./pages/RegisterPage.jsx";
@@ -52,6 +53,7 @@ function App() {
             <Route path="/admin" element={<DashboardPage />} />
             <Route path="/agents" element={<AgentsPage />} />
             <Route path="/categories" element={<CategoriesPage />} />
+            <Route path="/billing" element={<BillingPage />} />
             <Route path="/settings" element={<OrgSettingsPage />} />
           </Route>
           <Route element={<ProtectedRoute allowedRoles={["ADMIN", "AGENT"]} />}>

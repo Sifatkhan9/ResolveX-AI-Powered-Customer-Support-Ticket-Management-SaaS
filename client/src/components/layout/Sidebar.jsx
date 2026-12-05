@@ -7,6 +7,7 @@ import {
   Users,
   UserCheck,
   BarChart3,
+  CreditCard,
   Settings,
   Sparkles,
   Plus,
@@ -26,6 +27,7 @@ function getNavigationItems(dashboardPath, role) {
     ...(isAdmin ? [{ label: "Agents", to: "/agents", icon: UserCheck, ready: true }] : []),
     ...(isStaff ? [{ label: "Members", to: "/members", icon: Users, ready: true }] : []),
     { label: "Analytics", to: "/analytics", icon: BarChart3, ready: true },
+    ...(isAdmin ? [{ label: "Billing", to: "/billing", icon: CreditCard, ready: true }] : []),
     ...(isAdmin ? [{ label: "Settings", to: "/settings", icon: Settings, ready: true }] : []),
   ];
 }
@@ -141,7 +143,7 @@ function Sidebar({ isOpen, onClose }) {
         ))}
       </nav>
 
-      <p className="px-5 py-4 text-xs text-ink-400">ResolveX v1.0 · Phase 9</p>
+      <p className="px-5 py-4 text-xs text-ink-400">ResolveX v1.0 · Phase 10</p>
     </aside>
   );
 }

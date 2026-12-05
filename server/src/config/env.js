@@ -40,6 +40,11 @@ const env = {
   smtpUser: process.env.SMTP_USER || "",
   smtpPass: process.env.SMTP_PASS || "",
   smtpFrom: process.env.SMTP_FROM || "ResolveX <no-reply@resolvex.local>",
+
+  // Optional payment provider settings. Defaults to safe dev-simulated mode without real charges.
+  paymentProvider: process.env.PAYMENT_PROVIDER || "dev",
+  paymentWebhookSecret: process.env.PAYMENT_WEBHOOK_SECRET || "",
+  stripeSecretKey: process.env.STRIPE_SECRET_KEY || "",
 };
 
 export default env;

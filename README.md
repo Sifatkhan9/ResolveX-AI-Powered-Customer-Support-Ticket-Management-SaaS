@@ -25,4 +25,9 @@ All `/api/analytics/*` endpoints enforce authentication and organization members
   - *Avg First Response Time:* Average minutes from `Ticket.createdAt` to the earliest public (`isInternal = false`) non-customer reply.
   - *Avg Resolution Time:* Average minutes from `Ticket.createdAt` to `Ticket.resolvedAt` across resolved tickets only.
 
+## Subscription Plans & Billing API
+- **Plans (`server/src/config/plans.js`):** `FREE` (2 agents, 100 tickets/mo), `PRO` ($49/mo, 10 agents, 2,000 tickets/mo), `BUSINESS` ($149/mo, 50 agents, 10,000 tickets/mo).
+- **Endpoints:** `GET /api/subscriptions/plans`, `/current`, `/usage`, `/history` (`ADMIN`), `POST /api/subscriptions/upgrade` (`ADMIN`), `/cancel` (`ADMIN`), and `/webhook` (HMAC-SHA256 signed via `X-Webhook-Signature` using `PAYMENT_WEBHOOK_SECRET`).
+- **Dev mode:** When `PAYMENT_PROVIDER=dev` (default), paid upgrades record `isSimulated: true` without charging real cards.
+
 See [PROJECT_PROGRESS.md](./PROJECT_PROGRESS.md) and [PROJECT_ARCHITECTURE.md](./PROJECT_ARCHITECTURE.md) for full phase history and security design.

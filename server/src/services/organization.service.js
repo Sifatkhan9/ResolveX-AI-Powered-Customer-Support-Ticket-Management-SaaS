@@ -4,6 +4,8 @@ import prisma from "../lib/prisma.js";
 import HttpError from "../utils/httpError.js";
 import { sendInvitationEmail } from "./email.service.js";
 import { notifyOrganizationAdmins } from "./notification.service.js";
+import { ensureDefaultPlans, assertCanAddAgent } from "./subscription.service.js";
+import { DEFAULT_PLAN_CODE } from "../config/plans.js";
 
 const INVITATION_TTL_DAYS = 7;
 
@@ -39,6 +41,9 @@ export async function createOrganizationWithAdmin(userId, data) {
     });
   }
 
+  await ensureDefaultPlans();
+  const freePlan = await prisma.subscriptionPlan.findUnique({ where: { code: DEFAULT_PLAN_CODE } });
+
   return prisma.$transaction(async (tx) => {
     const organization = await tx.organization.create({ data });
     const membership = await tx.membership.create({
@@ -49,6 +54,16 @@ export async function createOrganizationWithAdmin(userId, data) {
         status: "ACTIVE",
       },
     });
+    if (freePlan) {
+      await tx.subscription.create({
+        data: {
+          organizationId: organization.id,
+          planId: freePlan.id,
+          status: "ACTIVE",
+          startDate: new Date(),
+        },
+      });
+    }
     return { organization, membership };
   });
 }
@@ -139,6 +154,12 @@ export async function updateOrganizationMember(organizationId, memberId, updates
     }
   }
 
+  const wasActiveAgent = target.role === "AGENT" && target.status === "ACTIVE";
+  const becomesActiveAgent = nextRole === "AGENT" && nextStatus === "ACTIVE";
+  if (!wasActiveAgent && becomesActiveAgent) {
+    await assertCanAddAgent(organizationId);
+  }
+
   return prisma.membership.update({
     where: { id: target.id },
     data: updates,
@@ -166,6 +187,10 @@ export async function removeOrganizationMember(organizationId, memberId) {
 }
 
 export async function createInvitation(organizationId, invitedById, { email, role }) {
+  if (role === "AGENT") {
+    await assertCanAddAgent(organizationId);
+  }
+
   const existingMember = await prisma.membership.findFirst({
     where: { organizationId, user: { email } },
   });
@@ -268,6 +293,9 @@ export async function acceptInvitation(user, token) {
   }
   if (invitation.email !== user.email.toLowerCase()) {
     throw new HttpError(403, "This invitation was sent to a different email address");
+  }
+  if (invitation.role === "AGENT") {
+    await assertCanAddAgent(invitation.organizationId);
   }
 
   const result = await prisma.$transaction(async (tx) => {
